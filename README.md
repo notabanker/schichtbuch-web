@@ -1,67 +1,75 @@
-# Schichtbuch Web (installierbare PWA)
+# Schichtbuch Web (PWA · LocalStorage oder PostgreSQL)
 
-Schichtbuch V2: offline-fähig, auf dem Home-Bildschirm installierbar,
-kein Build, kein Framework. Daten bleiben lokal im Browser (`localStorage`) –
-kein Server, kein Konto, kein Tracking. Apple-/iOS-Designsprache.
+Offline-fähige, installierbare Schichtbuch-App, kein Build und keine Framework-
+Abhängigkeiten. Apple-/iOS-Designsprache.
 
-## Starten
+## Zwei Betriebsarten
+
+### A · einfach & nur auf einem Gerät
 
 ```sh
 cd web
 python3 -m http.server 8791
-# dann http://localhost:8791 öffnen
+# http://localhost:8791
 ```
 
-Für Installation + offline auf dem Handy per **HTTPS** hosten (oder lokal
-testen); Service Worker und Installation brauchen einen sicheren Kontext.
-Die veröffentlichte Version liegt auf GitHub Pages.
+Ohne Schichtbuch-Server werden Daten lokal im Browser (`localStorage`)
+gespeichert. Die veröffentlichte GitHub-Pages-Version arbeitet in diesem
+LocalStorage-only-Modus. Kein Server, kein Konto, kein Tracking.
 
-## Installieren
+### B · gemeinsam auf iMac + iPhone · PostgreSQL
 
-- **iPhone/iPad (Safari):** Teilen → „Zum Home-Bildschirm“
-- **Android/Chrome & Desktop:** Button „Zum Home-Bildschirm hinzufügen“ /
-  „App installieren“, wenn der Browser das anbietet
+```sh
+cd Schichtbuch
+node server/server.js
+```
+
+Dann **die vom Server gelieferte URL** verwenden, nicht GitHub Pages:
+
+- iMac: `http://localhost:8791`
+- iPhone im gleichen WLAN: `http://<iMac>.local:8791` oder LAN-IP
+- PostgreSQL-Datenbank `schichtbuch`; `psql`, `PG*`, `PORT`, `HOST`
+
+Server automatisch `server/schema.sql`. Vollständige Anleitung inkl. Firewall,
+HTTPS/installierbare PWA, Migration und Sicherheit:
+[`server/README.md`](../server/README.md).
+
+Die App erkennt `/api/health`. Servermodus speichert in **PostgreSQL**;
+`localStorage` ist nicht die maßgebliche Datenbank. Änderungen werden pro
+Schicht synchronisiert; gemeinsame Einstellungen; alle 5 Sekunden Refresh,
+wenn kein Sheet offen ist. **HTTP kann die App im LAN anzeigen; iOS-
+Installation/offline + Service Worker brauchen HTTPS.** Für Zugriff außerhalb
+des privaten Netzes HTTPS + Auth + CORS-Anpassung erforderlich.
 
 ## Umfang V2
 
 **Übersicht** – Monat blättern; Gesamtverdienst, Trinkgeld, Stunden,
 Schichten mit Δ zum Vormonat; effektiver Stundenlohn inkl. Trinkgeld;
-Ø-Werte; Trinkgeldquote; Arbeitstage; letzte 6 Monate + letzte Schichten.
+Ø-Werte; Trinkgeldquote; Arbeitstage; sechs Monate + letzte Schichten.
 
 **Analyse – eigene Monatsseite** – Monat `‹ ›` + Heute; Aufschlüsselung
 Gesamtverdienst, Grundlohn, Trinkgeld bar/Karte/gesamt, Schichten,
 Arbeitstage, Stunden, effektiver Stundenlohn, Trinkgeldquote,
 Ø Trinkgeld/Schicht, Ø Gesamt/Schicht (je Δ); Charts **C1–C4**;
-**C3 pro Woche/pro Monat**; **nach Wochentag**; **nach Ort**; **Highlights**
-(bester Tag, längste Schicht); Schichtenliste; **Monat als CSV**.
+**C3 pro Woche/pro Monat**; **nach Wochentag**; **nach Ort**; **Highlights**;
+Schichtenliste; **Monat als CSV**.
 
 **Schichten erfassen** – Datum, Beginn, Ende (Folgetag automatisch), Pause,
-Trinkgeld **gesamt** oder **bar + Karte getrennt**, optional
+Trinkgeld **gesamt** oder **bar/Karte getrennt**, optional
 Stundenlohn/Ort/Notiz, Live-Vorschau; Bearbeiten/Löschen; Liste nach Monat.
-Schnappschuss-Regel: eigener Stundenlohn → sonst Standard → sonst `nil`.
+Schnappschuss: eigener Stundenlohn → sonst Standard → sonst `nil`.
 
 **Einstellungen** – Standard-Stundenlohn/-Pause/-Ort; CSV-Export;
-JSON-Backup; Import Zusammenführen nach `id`/`updatedAt`, alles-oder-nichts;
-alle Daten löschen.
+JSON-Backup; Import Zusammenführen nach `id`/`updatedAt`, alles-oder-nichts
+für kaputte/fehlerhafte Backups; alle Daten löschen.
 
-**CSV** – `;`, Komma, UTF-8-BOM, RFC-4180, vollständiger Monats- oder
-Gesamt-Export. **JSON** kompatibel zum nativen Schichtbuch (`formatVersion:1`,
-Decimal als String, ISO-8601).
+**CSV** – `;`, Komma, UTF-8-BOM, RFC-4180. **JSON** kompatibel zum nativen
+Schichtbuch (`formatVersion:1`, Decimal als String, ISO-8601).
 
-Bewusst noch nicht: Kalenderansicht, Heatmap-Kalender, Druckansicht,
-Ersetzen-Import, Prognosen. Siehe [`docs/V2-PLAN.md`](docs/V2-PLAN.md).
-
-## Design
-
-SF-Systemschrift, große Titel + Material-Blur, Inset-Grouped-Karten,
-Tab-Leiste mit Blur + Safe-Area, Bottom-Sheet mit Federkurve,
-44-pt-Tapflächen, Dark Mode, `tabular-nums`, reduzierte Bewegung.
-Primärfarbe `#1F3FA8`, Trinkgeld `#B08A2E`, Grün/Rot nur für Δ.
+Nicht enthalten: Kalenderansicht, Heatmap-Kalender, Printansicht, Ersetzen-
+Import, Prognosen. Siehe [`docs/V2-PLAN.md`](docs/V2-PLAN.md).
 
 ## Reine Logik + Tests
-
-Alle Berechnungen sind DOM-freie Funktionen im oberen Teil von `app.js`.
-Charts rendern intern als HTML/SVG; keine Dependencies.
 
 ```sh
 TZ=Europe/Berlin node tests.js
@@ -69,15 +77,16 @@ node --check app.js
 node --check sw.js
 ```
 
-Regression V1 + V2-Fälle A1–A9 + Randfälle. Automatisierte Browser-Smoke-Tests
-erfordern lokal Chromium/Playwright oder Browser-Dev-Tools.
+V1-Regression + V2 A1–A9 + Randfälle. PostgreSQL-Server-Tests sind separat;
+siehe Server-README. Browser-Smoke-Test erfordert Chromium/Playwright oder
+Safari-Browser-Freigabe.
 
 ## Dateien
 
 | Datei | Zweck |
 |---|---|
 | `index.html`, `styles.css`, `app.js` | App + Analytics |
-| `sw.js` | Service Worker, Network-first + Cache, Cache `schichtbuch-web-v2` |
-| `manifest.webmanifest`, `icons/` | Installation, App-Icons |
+| `sw.js` | Network-first + Offline-Cache, API niemals cachen, Cache `schichtbuch-web-v3-postgresql` |
+| `manifest.webmanifest`, `icons/` | Installation + Icons |
 | `tests.js` | Node-Regressionstests |
-| `docs/V2-PLAN.md` | Architektur-Plan / Nicht-Ziele |
+| `docs/V2-PLAN.md` | V2-Plan / Nicht-Ziele |

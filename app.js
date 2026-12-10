@@ -456,6 +456,63 @@ function newId() {
 var SHIFTS_KEY = "schichtbuch.shifts.v1";
 var SETTINGS_KEY = "schichtbuch.settings.v1";
 var VIEW_TITLES = { uebersicht: "Übersicht", schichten: "Schichten", analyse: "Analyse", einstellungen: "Einstellungen" };
+var REMOTE_SETTINGS_DEFAULTS = { defaultHourlyWage: null, defaultBreakMinutes: 0, defaultLocation: null, lastStart: "18:00", lastEnd: "02:00" };
+var remoteMode = false;
+var remoteShiftsSnapshot = [];
+var remoteSaveChain = Promise.resolve();
+var remoteSyncPending = 0;
+var remoteRender = null;
+
+async function remoteRequest(method, path, payload) {
+  var options = { method: method, cache: "no-store", headers: {} };
+  if (payload !== undefined) {
+    options.headers["Content-Type"] = "application/json";
+    options.body = JSON.stringify(payload);
+  }
+  var response = await window.fetch(path, options);
+  var data = null;
+  try { data = await response.json(); } catch (e) { /* leere Antworten ok */ }
+  if (!response.ok) throw new Error((data && data.error) || "Serverfehler (" + response.status + ").");
+  return data;
+}
+
+function remoteReport(error) {
+  var message = (error && error.message) || "Daten konnten nicht mit PostgreSQL synchronisiert werden.";
+  var el = document.getElementById("settingsSuccess");
+  if (el) { el.textContent = message; el.hidden = !message; }
+  console.error(message);
+}
+
+async function persistRemoteShiftsNow(value) {
+  var previousById = {}, nextById = {};
+  remoteShiftsSnapshot.forEach(function (shift) { previousById[shift.id] = shift; });
+  value.forEach(function (shift) { nextById[shift.id] = shift; });
+
+  var removed = remoteShiftsSnapshot.filter(function (shift) { return !nextById[shift.id]; });
+  var changed = value.filter(function (shift) {
+    return !previousById[shift.id] || !shiftsEqual(previousById[shift.id], shift);
+  });
+  var operations = removed.map(function (shift) { return remoteRequest("DELETE", "api/shifts/" + shift.id); });
+  changed.forEach(function (shift) { operations.push(remoteRequest("PUT", "api/shifts/" + shift.id, cloneValue(shift))); });
+  await Promise.all(operations);
+  remoteShiftsSnapshot = cloneValue(value);
+}
+
+function persistRemoteShifts(value) {
+  var snapshot = cloneValue(value);
+  remoteSyncPending += 1;
+  remoteSaveChain = remoteSaveChain
+    .then(function () { return persistRemoteShiftsNow(snapshot); })
+    .catch(remoteReport)
+    .finally(function () {
+      remoteSyncPending -= 1;
+      if (remoteRender) remoteRender();
+    });
+  return remoteSaveChain;
+}
+
+function cloneValue(value) { return JSON.parse(JSON.stringify(value)); }
+function shiftsEqual(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
 
 function loadShifts() {
   try {
@@ -464,7 +521,10 @@ function loadShifts() {
     return Array.isArray(data) ? data : [];
   } catch (e) { return []; }
 }
-function saveShifts(shifts) { localStorage.setItem(SHIFTS_KEY, JSON.stringify(shifts)); }
+function saveShifts(shifts) {
+  if (remoteMode) { persistRemoteShifts(shifts); return; }
+  localStorage.setItem(SHIFTS_KEY, JSON.stringify(shifts));
+}
 
 function loadSettings() {
   var defaults = { defaultHourlyWage: null, defaultBreakMinutes: 0, defaultLocation: null, lastStart: "18:00", lastEnd: "02:00" };
@@ -481,7 +541,15 @@ function loadSettings() {
     };
   } catch (e) { return defaults; }
 }
-function saveSettings(settings) { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); }
+function saveSettings(settings) {
+  if (remoteMode) {
+    remoteRequest("PUT", "api/settings", cloneValue(settings)).catch(function (error) {
+      remoteReport(error);
+    });
+    return;
+  }
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+}
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
@@ -848,6 +916,12 @@ function init() {
   }
 
   function render(granularity) {
+    var privacyFooter = $("dataPrivacyFooter");
+    if (privacyFooter) {
+      privacyFooter.innerHTML = remoteMode
+        ? "Deine Daten liegen in <strong>PostgreSQL</strong> auf deinem verbundenen Server.<br>Kein Konto · kein Tracking"
+        : "Deine Daten bleiben auf diesem Gerät.<br>Offline · kein Konto · kein Tracking";
+    }
     renderDashboard();
     renderShifts();
     renderAnalytics(granularity || currentHoursGranularity());
@@ -1154,9 +1228,12 @@ function init() {
   });
 
   /* Einstellungen */
-  $("setWage").value = settings.defaultHourlyWage ? comma2String(centsOf(settings.defaultHourlyWage)) : "";
-  $("setBreak").value = String(settings.defaultBreakMinutes || 0);
-  $("setLocation").value = settings.defaultLocation || "";
+  function renderSettingsForm() {
+    $("setWage").value = settings.defaultHourlyWage ? comma2String(centsOf(settings.defaultHourlyWage)) : "";
+    $("setBreak").value = String(settings.defaultBreakMinutes || 0);
+    $("setLocation").value = settings.defaultLocation || "";
+  }
+  renderSettingsForm();
 
   $("saveSettingsBtn").addEventListener("click", function () {
     var wage = parseMoneyStrict($("setWage").value);
@@ -1252,5 +1329,39 @@ function init() {
     navigator.serviceWorker.register("sw.js").catch(function () { /* offline optional */ });
   }
 
+  async function bootstrapRemote() {
+    try {
+      var health = await remoteRequest("GET", "api/health");
+      if (!health || !health.ok) return;
+    } catch (e) { return; /* GitHub-Pages/offline: LocalStorage-Fallback */ }
+
+    try {
+      var state = await remoteRequest("GET", "api/state");
+      shifts = Array.isArray(state.shifts) ? state.shifts : [];
+      remoteShiftsSnapshot = cloneValue(shifts);
+      settings = Object.assign(cloneValue(REMOTE_SETTINGS_DEFAULTS), state.settings || {});
+      remoteMode = true;
+      renderSettingsForm();
+      render();
+    } catch (error) {
+      remoteReport(error);
+      return; /* lokale V1-Daten bleiben unangetastet */
+    }
+
+    setInterval(function refreshRemoteShifts() {
+      if (!remoteMode || remoteSyncPending) return;
+      var sheet = $("editorSheet");
+      if (sheet && !sheet.hidden) return;
+      remoteRequest("GET", "api/shifts").then(function (remoteShifts) {
+        if (remoteSyncPending) return;
+        shifts = remoteShifts;
+        remoteShiftsSnapshot = cloneValue(remoteShifts);
+        render();
+      }).catch(function () { /* Verbindung später erneut versuchen; lokale Ansicht bleibt */ });
+    }, 5000);
+  }
+
+  remoteRender = render;
   render();
+  if (window.location.protocol === "http:" || window.location.protocol === "https:") bootstrapRemote();
 }

@@ -1,7 +1,7 @@
 /* Schichtbuch Web – offline nach erstem Besuch.
    Network-first: online gilt immer der aktuelle Stand, offline der Cache.
    Bei Änderungen an index/styles/app die Versionsnummer erhöhen. */
-const CACHE = 'schichtbuch-web-v2';
+const CACHE = 'schichtbuch-web-v3-postgresql';
 const ASSETS = [
   './',
   './index.html',
@@ -41,6 +41,7 @@ self.addEventListener('fetch', function (event) {
 
   var url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname === '/api' || url.pathname.indexOf('/api/') !== -1) return; /* niemals API cachen */
 
   event.respondWith(
     fetch(request)
