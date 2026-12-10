@@ -462,9 +462,11 @@ var remoteShiftsSnapshot = [];
 var remoteSaveChain = Promise.resolve();
 var remoteSyncPending = 0;
 var remoteRender = null;
+var remoteToken = "";
 
 async function remoteRequest(method, path, payload) {
   var options = { method: method, cache: "no-store", headers: {} };
+  if (remoteToken) options.headers.Authorization = "Bearer " + remoteToken;
   if (payload !== undefined) {
     options.headers["Content-Type"] = "application/json";
     options.body = JSON.stringify(payload);
@@ -474,6 +476,24 @@ async function remoteRequest(method, path, payload) {
   try { data = await response.json(); } catch (e) { /* leere Antworten ok */ }
   if (!response.ok) throw new Error((data && data.error) || "Serverfehler (" + response.status + ").");
   return data;
+}
+
+function consumeTokenFromLocation() {
+  try { remoteToken = window.localStorage.getItem("schichtbuch.apiToken") || ""; } catch (e) { remoteToken = ""; }
+  var params = new URLSearchParams(window.location.search);
+  var supplied = params.get("token") || params.get("access_token");
+  if (supplied) {
+    remoteToken = supplied;
+    try { window.localStorage.setItem("schichtbuch.apiToken", supplied); } catch (e) { /* RAM-Token */ }
+    params.delete("token"); params.delete("access_token");
+    var query = params.toString();
+    var cleanUrl = window.location.pathname + (query ? "?" + query : "") + window.location.hash;
+    if (window.history && window.history.replaceState) window.history.replaceState({}, "", cleanUrl);
+  }
+  if (remoteToken) {
+    var manifest = document.querySelector('link[rel="manifest"]');
+    if (manifest) manifest.href = "manifest.webmanifest?token=" + encodeURIComponent(remoteToken);
+  }
 }
 
 function remoteReport(error) {
@@ -570,6 +590,7 @@ if (typeof document !== "undefined") {
 }
 
 function init() {
+  consumeTokenFromLocation();
   var shifts = loadShifts();
   var settings = loadSettings();
   var dashboardMonth = monthStart(new Date());
