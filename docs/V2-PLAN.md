@@ -1,7 +1,9 @@
 # Schichtbuch Web – V2-Plan: Dashboard-Upgrade, Analytics & Monatsanalyse
 
-Status: **Planung** (noch nicht gebaut). Grundlage: Web-Basics V1
+Status: **V2.0–V2.3 umgesetzt**. Grundlage war Web-Basics V1
 (Übersicht, Schichten, Einstellungen; reine Logik in `app.js`, per Node testbar).
+Die Phasen sind per Node-Regression (V1 + A1–A9) geprüft; ein Browser-/iPhone-
+Smoke-Test im Veröffentlichen steht noch aus. P2 bleibt offen.
 
 ## 1. Ziele & Prinzipien
 

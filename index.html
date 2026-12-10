@@ -24,39 +24,36 @@
   <main id="main">
     <!-- Übersicht -->
     <section class="view is-active" data-view="uebersicht" aria-label="Übersicht">
-      <p class="month-caption" id="monthCaption"></p>
-      <div class="kpi-grid">
-        <div class="kpi-card">
-          <p class="kpi-label">Gesamtverdienst</p>
-          <p class="kpi-value" id="kpiTotal">0,00 €</p>
-        </div>
-        <div class="kpi-card">
-          <p class="kpi-label">Trinkgeld</p>
-          <p class="kpi-value kpi-value--tip" id="kpiTip">0,00 €</p>
-        </div>
-        <div class="kpi-card">
-          <p class="kpi-label">Stunden</p>
-          <p class="kpi-value" id="kpiHours">0:00 h</p>
-        </div>
-        <div class="kpi-card">
-          <p class="kpi-label">Schichten</p>
-          <p class="kpi-value" id="kpiCount">0</p>
+      <div class="month-nav" aria-label="Monat wechseln">
+        <button type="button" class="month-step" id="dashPrev" aria-label="Vorheriger Monat">‹</button>
+        <div class="month-nav-title"><h2 id="dashboardMonthTitle"></h2><button type="button" class="today-link" id="dashToday">Heute</button></div>
+        <button type="button" class="month-step" id="dashNext" aria-label="Nächster Monat">›</button>
+      </div>
+      <div class="kpi-grid" id="kpiGrid"></div>
+
+      <div id="dashboardMonthSection" hidden>
+        <div class="card insights-card" id="monthInsights"></div>
+
+        <h2 class="section-title">Verdienst letzte 6 Monate</h2>
+        <div class="card bars-card">
+          <div class="hbar-chart" id="monthBars" aria-label="Diagramm: Gesamtverdienst der letzten 6 Monate"></div>
+          <p class="empty-hint" id="barsEmpty">Noch keine Daten.</p>
         </div>
       </div>
 
-      <h2 class="section-title">Letzte 6 Monate</h2>
-      <div class="card bars-card">
-        <div class="bars" id="monthBars" role="img" aria-label="Diagramm: Gesamtverdienst der letzten 6 Monate"></div>
-        <p class="empty-hint" id="barsEmpty">Noch keine Daten.</p>
-      </div>
-
-      <h2 class="section-title">Letzte Schichten</h2>
-      <div class="card">
-        <ul class="row-list" id="recentList"></ul>
-        <div class="empty-state" id="recentEmpty">
+      <div id="dashboardEmpty">
+        <div class="empty-state">
           <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
-          <p class="empty-title">Noch keine Schichten</p>
+          <p class="empty-title">Noch keine Schichten erfasst.</p>
           <p class="empty-text">Tippe auf +, um deine erste Schicht zu erfassen.</p>
+          <button type="button" class="button button--prominent empty-action" id="emptyAddBtn">Erste Schicht erfassen</button>
+        </div>
+      </div>
+
+      <div id="recentSection" hidden>
+        <h2 class="section-title">Letzte Schichten</h2>
+        <div class="card">
+          <ul class="row-list" id="recentList"></ul>
         </div>
       </div>
     </section>
@@ -67,8 +64,64 @@
       <div class="empty-state" id="shiftsEmpty">
         <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
         <p class="empty-title">Noch keine Schichten erfasst.</p>
-        <button type="button" class="button button--prominent empty-action" id="emptyAddBtn">Erste Schicht erfassen</button>
+        <button type="button" class="button button--prominent empty-action" id="shiftsEmptyAddBtn">Erste Schicht erfassen</button>
       </div>
+    </section>
+
+    <!-- Monatsanalyse -->
+    <section class="view" data-view="analyse" aria-label="Analyse">
+      <div class="month-nav" aria-label="Monat wechseln">
+        <button type="button" class="month-step" id="anaPrev" aria-label="Vorheriger Monat">‹</button>
+        <div class="month-nav-title"><h2 id="analyticsMonthTitle"></h2><button type="button" class="today-link" id="anaToday">Heute</button></div>
+        <button type="button" class="month-step" id="anaNext" aria-label="Nächster Monat">›</button>
+      </div>
+
+      <div id="analyticsEmpty">
+        <div class="empty-state">
+          <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 19V9M12 19V5M20 19v-7"/></svg>
+          <p class="empty-title">Keine Schichten in diesem Monat.</p>
+          <p class="empty-text">Wähle einen anderen Monat oder erfasse eine Schicht.</p>
+        </div>
+      </div>
+
+      <div id="analyticsContent" hidden>
+        <h2 class="section-title">Aufschlüsselung</h2>
+        <div class="card breakdown-card" id="analyticsBreakdown"></div>
+
+        <h2 class="section-title">C1 · Verdienst pro Monat</h2>
+        <div class="card chart-card" id="chartC1"></div>
+
+        <h2 class="section-title">C2 · Grundlohn + Trinkgeld</h2>
+        <div class="card chart-card">
+          <div class="chart-legend"><span><i class="legend-swatch legend-base"></i>Grundlohn</span><span><i class="legend-swatch legend-tip"></i>Trinkgeld</span></div>
+          <div id="chartC2"></div>
+        </div>
+
+        <h2 class="section-title">C3 · Stunden</h2>
+        <div class="card chart-card">
+          <div class="segmented" role="tablist" aria-label="Stunden-Granularität">
+            <button type="button" id="hoursMonth" class="is-active" aria-selected="true">pro Monat</button>
+            <button type="button" id="hoursWeek" aria-selected="false">pro Woche</button>
+          </div>
+          <div id="chartC3"></div>
+        </div>
+
+        <h2 class="section-title">C4 · Trinkgeldquote</h2>
+        <div class="card chart-card" id="chartC4"></div>
+
+        <h2 class="section-title">Nach Wochentag</h2>
+        <div class="card breakdown-card" id="weekdayBreakdown"></div>
+
+        <h2 class="section-title">Nach Ort</h2>
+        <div class="card breakdown-card" id="locationBreakdown"></div>
+
+        <h2 class="section-title">Highlights</h2>
+        <div class="card breakdown-card" id="monthHighlights"></div>
+
+        <button type="button" class="button button--prominent button--block" id="exportMonthCsvBtn">Monat als CSV</button>
+      </div>
+
+      <div id="analyticsMonthShifts"></div>
     </section>
 
     <!-- Einstellungen -->
@@ -141,6 +194,10 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1" fill="currentColor" stroke="none"/><circle cx="4" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="4" cy="18" r="1" fill="currentColor" stroke="none"/></svg>
       <span>Schichten</span>
     </button>
+    <button type="button" class="tab" data-tab="analyse" aria-selected="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V9M12 19V5M20 19v-7M3 19h18"/></svg>
+      <span>Analyse</span>
+    </button>
     <button type="button" class="tab" data-tab="einstellungen" aria-selected="false">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>
       <span>Einstellungen</span>
@@ -167,8 +224,12 @@
 
       <div class="card sheet-card">
         <label class="form-row" for="fBreak"><span>Pause (Min.)</span><input id="fBreak" type="number" inputmode="numeric" min="0" step="5"></label>
-        <label class="form-row form-row--last" for="fTip"><span>Trinkgeld</span><input id="fTip" type="text" inputmode="decimal" placeholder="0,00" autocomplete="off"></label>
+        <div class="form-row" id="fTipCashWrap"><span id="fTipCashLabel">Trinkgeld</span><input id="fTipCash" type="text" inputmode="decimal" placeholder="0,00" autocomplete="off" aria-label="Trinkgeld in Euro"></div>
+        <div class="form-row form-row--last" id="fTipCardWrap" hidden><span>Karte</span><input id="fTipCard" type="text" inputmode="decimal" placeholder="0,00" autocomplete="off" aria-label="Trinkgeld Karte in Euro"></div>
       </div>
+      <label class="card sheet-card form-row form-row--last tip-split-toggle" for="fTipSeparate">
+        <span>Bar/Karte getrennt</span><input id="fTipSeparate" type="checkbox">
+      </label>
       <p class="form-error" id="amountError" role="alert" hidden></p>
 
       <details class="card sheet-card details-card">
