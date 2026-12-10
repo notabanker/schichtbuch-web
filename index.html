@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Schichtbuch</title>
+  <meta name="description" content="Arbeitsschichten und Trinkgeld lokal erfassen – offline, installierbar, ohne Konto.">
+  <!-- Installierbar / PWA + iOS-Home-Screen -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#1F3FA8">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Schichtbuch">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="large-title-bar" id="largeTitleBar">
+    <h1 id="viewTitle">Übersicht</h1>
+  </header>
+
+  <main id="main">
+    <!-- Übersicht -->
+    <section class="view is-active" data-view="uebersicht" aria-label="Übersicht">
+      <p class="month-caption" id="monthCaption"></p>
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <p class="kpi-label">Gesamtverdienst</p>
+          <p class="kpi-value" id="kpiTotal">0,00 €</p>
+        </div>
+        <div class="kpi-card">
+          <p class="kpi-label">Trinkgeld</p>
+          <p class="kpi-value kpi-value--tip" id="kpiTip">0,00 €</p>
+        </div>
+        <div class="kpi-card">
+          <p class="kpi-label">Stunden</p>
+          <p class="kpi-value" id="kpiHours">0:00 h</p>
+        </div>
+        <div class="kpi-card">
+          <p class="kpi-label">Schichten</p>
+          <p class="kpi-value" id="kpiCount">0</p>
+        </div>
+      </div>
+
+      <h2 class="section-title">Letzte 6 Monate</h2>
+      <div class="card bars-card">
+        <div class="bars" id="monthBars" role="img" aria-label="Diagramm: Gesamtverdienst der letzten 6 Monate"></div>
+        <p class="empty-hint" id="barsEmpty">Noch keine Daten.</p>
+      </div>
+
+      <h2 class="section-title">Letzte Schichten</h2>
+      <div class="card">
+        <ul class="row-list" id="recentList"></ul>
+        <div class="empty-state" id="recentEmpty">
+          <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+          <p class="empty-title">Noch keine Schichten</p>
+          <p class="empty-text">Tippe auf +, um deine erste Schicht zu erfassen.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Schichten -->
+    <section class="view" data-view="schichten" aria-label="Schichten">
+      <div id="shiftsByMonth"></div>
+      <div class="empty-state" id="shiftsEmpty">
+        <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+        <p class="empty-title">Noch keine Schichten erfasst.</p>
+        <button type="button" class="button button--prominent empty-action" id="emptyAddBtn">Erste Schicht erfassen</button>
+      </div>
+    </section>
+
+    <!-- Einstellungen -->
+    <section class="view" data-view="einstellungen" aria-label="Einstellungen">
+      <h2 class="section-title">Standards</h2>
+      <div class="card">
+        <label class="form-row" for="setWage">
+          <span>Standard-Stundenlohn</span>
+          <input id="setWage" type="text" inputmode="decimal" placeholder="kein Standard" autocomplete="off">
+        </label>
+        <label class="form-row" for="setBreak">
+          <span>Standard-Pause (Min.)</span>
+          <input id="setBreak" type="number" inputmode="numeric" min="0" step="5" value="0">
+        </label>
+        <label class="form-row form-row--last" for="setLocation">
+          <span>Standard-Ort</span>
+          <input id="setLocation" type="text" placeholder="optional" autocomplete="off">
+        </label>
+      </div>
+      <p class="form-error" id="settingsError" role="alert" hidden></p>
+      <button type="button" class="button button--prominent button--block" id="saveSettingsBtn">Einstellungen speichern</button>
+
+      <h2 class="section-title">Export &amp; Backup</h2>
+      <div class="card">
+        <button type="button" class="row-button" id="exportCsvBtn">
+          <span>Export CSV</span><span class="chevron">›</span>
+        </button>
+        <button type="button" class="row-button" id="exportBackupBtn">
+          <span>Backup erstellen (JSON)</span><span class="chevron">›</span>
+        </button>
+        <button type="button" class="row-button row-button--last" id="importBtn">
+          <span>Backup importieren (JSON)</span><span class="chevron">›</span>
+        </button>
+        <input type="file" id="importFile" accept="application/json,.json" hidden>
+      </div>
+
+      <div id="installSection" hidden>
+        <h2 class="section-title">App installieren</h2>
+        <div class="card">
+          <button type="button" class="row-button row-button--last" id="installBtn">
+            <span>Zum Home-Bildschirm hinzufügen</span><span class="chevron">›</span>
+          </button>
+          <p class="card-note" id="iosInstallHint" hidden>Teilen-Symbol → „Zum Home-Bildschirm“.</p>
+        </div>
+      </div>
+
+      <h2 class="section-title">Daten</h2>
+      <div class="card">
+        <button type="button" class="row-button row-button--last row-button--destructive" id="deleteAllBtn">
+          <span>Alle Daten löschen</span>
+        </button>
+      </div>
+      <p class="footer-note">Deine Daten bleiben auf diesem Gerät.<br>Offline · kein Konto · kein Tracking</p>
+      <p class="form-success" id="settingsSuccess" role="status" hidden></p>
+    </section>
+  </main>
+
+  <!-- Neuer Button -->
+  <button type="button" class="fab" id="addBtn" aria-label="Neue Schicht erfassen">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
+
+  <!-- Tab-Leiste (iOS-Stil) -->
+  <nav class="tab-bar" aria-label="Hauptnavigation">
+    <button type="button" class="tab is-active" data-tab="uebersicht" aria-selected="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 9v11h11V9"/></svg>
+      <span>Übersicht</span>
+    </button>
+    <button type="button" class="tab" data-tab="schichten" aria-selected="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1" fill="currentColor" stroke="none"/><circle cx="4" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="4" cy="18" r="1" fill="currentColor" stroke="none"/></svg>
+      <span>Schichten</span>
+    </button>
+    <button type="button" class="tab" data-tab="einstellungen" aria-selected="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>
+      <span>Einstellungen</span>
+    </button>
+  </nav>
+
+  <!-- Erfassungs-Sheet -->
+  <div class="sheet-backdrop" id="sheetBackdrop" hidden></div>
+  <div class="sheet" id="editorSheet" role="dialog" aria-modal="true" aria-labelledby="editorTitle" hidden>
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div class="sheet-head">
+      <button type="button" class="sheet-cancel" id="cancelBtn">Abbrechen</button>
+      <h2 id="editorTitle">Neue Schicht</h2>
+      <button type="button" class="sheet-done" id="doneBtn">Speichern</button>
+    </div>
+    <form id="editorForm" novalidate>
+      <div class="card sheet-card">
+        <label class="form-row" for="fDate"><span>Datum</span><input id="fDate" type="date" required></label>
+        <label class="form-row" for="fStart"><span>Beginn</span><input id="fStart" type="time" required></label>
+        <label class="form-row form-row--last" for="fEnd"><span>Ende</span><input id="fEnd" type="time" required></label>
+      </div>
+      <p class="hint-text" id="nextDayHint" hidden></p>
+      <p class="form-error" id="timeError" role="alert" hidden></p>
+
+      <div class="card sheet-card">
+        <label class="form-row" for="fBreak"><span>Pause (Min.)</span><input id="fBreak" type="number" inputmode="numeric" min="0" step="5"></label>
+        <label class="form-row form-row--last" for="fTip"><span>Trinkgeld</span><input id="fTip" type="text" inputmode="decimal" placeholder="0,00" autocomplete="off"></label>
+      </div>
+      <p class="form-error" id="amountError" role="alert" hidden></p>
+
+      <details class="card sheet-card details-card">
+        <summary>Mehr Optionen</summary>
+        <label class="form-row" for="fWage"><span>Stundenlohn</span><input id="fWage" type="text" inputmode="decimal" placeholder="Standard" autocomplete="off"></label>
+        <label class="form-row" for="fLocation"><span>Ort</span><input id="fLocation" type="text" placeholder="optional" autocomplete="off"></label>
+        <label class="form-row form-row--last" for="fNote"><span>Notiz</span><input id="fNote" type="text" placeholder="optional" autocomplete="off"></label>
+      </details>
+      <p class="form-error" id="wageError" role="alert" hidden></p>
+
+      <p class="preview" id="previewLine" aria-live="polite">–</p>
+
+      <button type="button" class="button row-button--destructive sheet-delete" id="deleteShiftBtn" hidden>Schicht löschen</button>
+    </form>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
