@@ -48,6 +48,9 @@ Bottom-Sheet mit Federkurve, 44-pt-Tapflächen, Dark Mode folgt dem System,
 `tabular-nums` für Beträge. Primärfarbe bleibt das Spec-Königsblau `#1F3FA8`,
 Trinkgeld in Gold.
 
+Geplant (V2: Dashboard-Upgrade, Analytics-Seite mit Monatsanalyse, Charts):
+[`docs/V2-PLAN.md`](docs/V2-PLAN.md).
+
 ## Dateien
 
 | Datei | Zweck |
