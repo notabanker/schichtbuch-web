@@ -1977,6 +1977,7 @@ function init() {
     renderWrapped();
     renderTemplateShortcuts();
     renderStartPresets();
+    renderTodayList();
     renderAnalytics(granularity || currentHoursGranularity());
   }
 
@@ -1993,7 +1994,8 @@ function init() {
     });
     $("viewTitle").textContent = VIEW_TITLES[name];
     $("addBtn").setAttribute("aria-label", name === "ausgaben" ? "Neue Ausgabe erfassen" : "Neue Schicht erfassen");
-    window.scrollTo(0, 0);
+    var mainEl = $("main");
+    if (mainEl) mainEl.scrollTop = 0;
   }
 
   /* ----- Sheet ----- */
@@ -2362,6 +2364,22 @@ function init() {
     });
     showQuickStep(3);
   }
+  function renderTodayList() {
+    var wrap = $("todaySection");
+    if (!wrap) return;
+    var todayKey = dateInputValue(new Date());
+    var todays = shifts.filter(function (s) { return dateInputValue(new Date(s.start)) === todayKey; })
+      .sort(function (a, b) { return new Date(a.start) - new Date(b.start); });
+    if (!todays.length) {
+      wrap.innerHTML = '<div class="empty-state empty-state--compact">' +
+        '<p class="empty-title">Noch keine Schicht heute.</p>' +
+        '<p class="empty-text">Starte mit dem Knopf oben oder erfasse sie manuell über +.</p></div>';
+      return;
+    }
+    wrap.innerHTML = '<h2 class="section-title">Heute</h2><div class="card"><ul class="row-list">' +
+      todays.map(shiftRowHtml).join("") + "</ul></div>";
+  }
+
   function renderClockCard() {
     var card = $("clockCard");
     if (!card) return;
