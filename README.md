@@ -64,6 +64,9 @@ Schichtenliste; **Monat als CSV**.
 **Schichten erfassen** – Datum, Beginn, Ende (Folgetag automatisch), Pause,
 Trinkgeld **gesamt** oder **bar/Karte getrennt**, optional
 Stundenlohn/Ort/Notiz, Live-Vorschau; Bearbeiten/Löschen; Liste nach Monat.
+**Trinkgeld unbekannt** (z. B. beim Nachtragen alter Schichten): TG zählt
+0 €, fließt aber nicht in Trinkgeldquote und Ø Trinkgeld ein (dort zählt nur
+der Nenner bekannter Schichten; Insights zeigen „Davon TG unbekannt“).
 Schnappschuss: eigener Stundenlohn → sonst Standard → sonst `nil`.
 
 **Ausgaben** – eigene Monatsseite für direkte Ausgaben:
@@ -103,7 +106,7 @@ Safari-Browser-Freigabe.
 | Datei | Zweck |
 |---|---|
 | `index.html`, `styles.css`, `app.js` | App + Analytics |
-| `sw.js` | Network-first + Offline-Cache, API niemals cachen, Cache `schichtbuch-web-v8-prognose` |
+| `sw.js` | Network-first + Offline-Cache, API niemals cachen, Cache `schichtbuch-web-v9-tg-unbekannt` |
 | `manifest.webmanifest`, `icons/` | Installation + Icons |
 | `tests.js` | Node-Regressionstests |
 | `docs/V2-PLAN.md` | V2-Plan / Nicht-Ziele |

@@ -137,7 +137,7 @@ function calcShift(shift) {
   var wageCents = shift.hourlyWage === null || shift.hourlyWage === undefined
     ? 0 : centsOf(shift.hourlyWage);
   var baseCents = Math.round(netMinutes * wageCents / 60);
-  var tipCents = centsOf(shift.tipCash) + centsOf(shift.tipCard || "0.00");
+  var tipCents = shift.tipUnknown ? 0 : centsOf(shift.tipCash) + centsOf(shift.tipCard || "0.00");
   return {
     grossMinutes: gross,
     netMinutes: netMinutes,
@@ -164,7 +164,8 @@ function breakdownMonth(shifts, year, monthIndex) {
     count: 0, workDays: 0, netMinutes: 0,
     baseCents: 0, tipCashCents: 0, tipCardCents: 0, tipCents: 0, totalCents: 0,
     effectiveHourlyCents: null, tipQuotaPercent: null,
-    avgTipPerShiftCents: null, avgTotalPerShiftCents: null
+    avgTipPerShiftCents: null, avgTotalPerShiftCents: null,
+    tipKnownCount: 0, tipUnknownCount: 0, knownTotalCents: 0
   };
   var workDays = {};
   selected.forEach(function (shift) {
@@ -178,13 +179,17 @@ function breakdownMonth(shifts, year, monthIndex) {
     result.tipCardCents += centsOf(shift.tipCard || "0.00");
     result.tipCents += calc.tipCents;
     result.totalCents += calc.totalCents;
+    if (shift.tipUnknown) result.tipUnknownCount += 1;
+    else { result.tipKnownCount += 1; result.knownTotalCents += calc.totalCents; }
   });
   result.workDays = Object.keys(workDays).length;
   if (result.netMinutes > 0) result.effectiveHourlyCents = Math.round(result.totalCents * 60 / result.netMinutes);
-  if (result.totalCents > 0) result.tipQuotaPercent = result.tipCents * 100 / result.totalCents;
+  if (result.knownTotalCents > 0) result.tipQuotaPercent = result.tipCents * 100 / result.knownTotalCents;
   if (result.count > 0) {
-    result.avgTipPerShiftCents = Math.round(result.tipCents / result.count);
     result.avgTotalPerShiftCents = Math.round(result.totalCents / result.count);
+  }
+  if (result.tipKnownCount > 0) {
+    result.avgTipPerShiftCents = Math.round(result.tipCents / result.tipKnownCount);
   }
   return result;
 }
@@ -521,6 +526,7 @@ function validateRecord(shift) {
     if (parsed.invalid) return "Bitte einen gültigen Betrag eingeben.";
     if (parsed.cents !== null && parsed.cents < 0) return "Betrag darf nicht negativ sein.";
   }
+  if (shift.tipUnknown !== undefined && typeof shift.tipUnknown !== "boolean") return "Trinkgeld unbekannt ist ungültig.";
   return null;
 }
 
@@ -870,7 +876,8 @@ function init() {
     var linkedCents = linkedExpenseCents(shift.id);
     var label = "Schicht " + fmtDateDE(start) + ", " + timeText + ", " + fmtHours(calc.netMinutes) +
       ", Gesamtverdienst " + fmtEUR(calc.totalCents) +
-      (linkedCents > 0 ? ", Ausgaben " + fmtEUR(linkedCents) + " abgezogen" : "");
+      (linkedCents > 0 ? ", Ausgaben " + fmtEUR(linkedCents) + " abgezogen" : "") +
+      (shift.tipUnknown ? ", Trinkgeld unbekannt" : "");
     return '<li><button type="button" class="shift-row" data-edit-id="' + escapeHtml(shift.id) +
       '" aria-label="' + escapeHtml(label) + '">' +
       '<span class="shift-row-main"><span class="shift-row-date">' + escapeHtml(fmtDateShortDE(start)) + "</span><br>" +
@@ -878,7 +885,8 @@ function init() {
       (linkedCents > 0 ? ' · <span class="shift-row-expenses">−' + escapeHtml(fmtEUR(linkedCents)) + " Ausgaben</span>" : "") +
       '</span></span>' +
       '<span class="shift-row-side"><span class="shift-row-total">' + fmtEUR(calc.totalCents) + "</span><br>" +
-      '<span class="shift-row-tip">' + fmtEUR(calc.tipCents) + " TG</span></span></button></li>";
+      '<span class="shift-row-tip' + (shift.tipUnknown ? ' shift-row-tip--unknown' : '') + '">' +
+      (shift.tipUnknown ? "TG unbekannt" : fmtEUR(calc.tipCents) + " TG") + "</span></span></button></li>";
   }
 
   function expenseRowHtml(expense, insideShift) {
@@ -1064,7 +1072,8 @@ function init() {
         delta(month.avgTipPerShiftCents, previous.avgTipPerShiftCents, fmtEUR)),
       insightRow("Ø Gesamt pro Schicht", month.avgTotalPerShiftCents === null ? "–" : fmtEUR(month.avgTotalPerShiftCents),
         delta(month.avgTotalPerShiftCents, previous.avgTotalPerShiftCents, fmtEUR))
-    ].join("");
+    ].join("") + (month.tipUnknownCount > 0 ?
+      insightRow("Davon TG unbekannt", String(month.tipUnknownCount), '') : "");
     if (month.count === 0) html = '<p class="inline-hint">Keine Schichten in diesem Monat.</p>' + html;
     document.getElementById("analyticsBreakdown").innerHTML = html;
   }
@@ -1201,6 +1210,7 @@ function init() {
         month.tipQuotaPercent === null ? '' : comparisonHtml(month.tipQuotaPercent, previous.tipQuotaPercent, fmtPercent1)),
       insightRow("Arbeitstage", String(month.workDays), '')
     ];
+    if (month.tipUnknownCount > 0) insights.push(insightRow("Davon TG unbekannt", String(month.tipUnknownCount), ''));
     if (shiftsAnywhere && month.count === 0) insights.unshift('<p class="inline-hint">In diesem Monat noch keine Schichten.</p>');
     document.getElementById("monthInsights").innerHTML = insights.join("");
 
@@ -1339,8 +1349,9 @@ function init() {
     }
     if (!times || times.equal) { $("previewLine").textContent = "–"; return; }
     var breakVal = parseInt($("fBreak").value, 10);
-    var separateTips = $("fTipSeparate").checked;
-    var tipCash = parseMoneyStrict($("fTipCash").value);
+    var tipUnknown = $("fTipUnknown").checked;
+    var separateTips = !tipUnknown && $("fTipSeparate").checked;
+    var tipCash = tipUnknown ? { cents: 0, invalid: false } : parseMoneyStrict($("fTipCash").value);
     var tipCard = separateTips ? parseMoneyStrict($("fTipCard").value) : { cents: 0, invalid: false };
     var wage = parseMoneyStrict($("fWage").value);
     if (isNaN(breakVal) || breakVal < 0 || tipCash.invalid || tipCard.invalid || wage.invalid ||
@@ -1357,7 +1368,8 @@ function init() {
     var calc = calcShift(shift);
     if (breakVal >= calc.grossMinutes) { $("previewLine").textContent = "–"; return; }
     var previewText = fmtHours(calc.netMinutes) + " · Grundlohn " +
-      fmtEUR(calc.baseCents) + " · Trinkgeld " + fmtEUR(calc.tipCents) + " · Gesamt " + fmtEUR(calc.totalCents);
+      fmtEUR(calc.baseCents) + (tipUnknown ? " · Trinkgeld unbekannt" : " · Trinkgeld " + fmtEUR(calc.tipCents)) +
+      " · Gesamt " + fmtEUR(calc.totalCents);
     var linkedCents = editingId ? linkedExpenseCents(editingId) : 0;
     if (linkedCents > 0) {
       previewText += " · Ausgaben −" + fmtEUR(linkedCents) + " · Nach Ausgaben " + fmtEUR(calc.totalCents - linkedCents);
@@ -1365,6 +1377,16 @@ function init() {
     $("previewLine").textContent = previewText;
   }
 
+  function syncTipUnknownUI() {
+    var unknown = $("fTipUnknown").checked;
+    $("fTipCash").disabled = unknown;
+    $("fTipCard").disabled = unknown;
+    $("fTipSeparate").disabled = unknown;
+    $("fTipCash").placeholder = unknown ? "unbekannt" : "0,00";
+    $("fTipCashWrap").classList.toggle("is-disabled", unknown);
+    $("fTipCardWrap").classList.toggle("is-disabled", unknown);
+    $("fTipSeparateWrap").classList.toggle("is-disabled", unknown);
+  }
   function openEditor(shift) {
     editingId = shift ? shift.id : null;
     deleteArmed = false;
@@ -1385,6 +1407,7 @@ function init() {
       var tipCardCents = centsOf(shift.tipCard || "0.00");
       var separateTips = tipCardCents > 0;
       $("fTipSeparate").checked = separateTips;
+      $("fTipUnknown").checked = !!shift.tipUnknown;
       $("fTipCash").value = (tipCashCents === 0 && !separateTips ? tipCashCents + tipCardCents : tipCashCents) === 0
         ? "" : comma2String(separateTips ? tipCashCents : tipCashCents + tipCardCents);
       $("fTipCard").value = separateTips ? comma2String(tipCardCents) : "";
@@ -1400,6 +1423,7 @@ function init() {
       $("fEnd").value = settings.lastEnd || "02:00";
       $("fBreak").value = String(settings.defaultBreakMinutes || 0);
       $("fTipSeparate").checked = false;
+      $("fTipUnknown").checked = false;
       $("fTipCash").value = "";
       $("fTipCard").value = "";
       $("fTipCashLabel").textContent = "Trinkgeld";
@@ -1409,6 +1433,7 @@ function init() {
       $("fNote").value = "";
     }
 
+    syncTipUnknownUI();
     var backdrop = $("sheetBackdrop");
     var sheet = $("editorSheet");
     backdrop.hidden = false;
@@ -1446,8 +1471,9 @@ function init() {
     if (isNaN(breakVal)) { setError("amountError", "Bitte eine ganze Zahl eingeben."); return; }
     if (breakVal < 0) { setError("amountError", "Pause darf nicht negativ sein."); return; }
 
-    var separateTips = $("fTipSeparate").checked;
-    var tipCash = parseMoneyStrict($("fTipCash").value);
+    var tipUnknown = $("fTipUnknown").checked;
+    var separateTips = !tipUnknown && $("fTipSeparate").checked;
+    var tipCash = tipUnknown ? { cents: 0, invalid: false } : parseMoneyStrict($("fTipCash").value);
     var tipCard = separateTips ? parseMoneyStrict($("fTipCard").value) : { cents: 0, invalid: false };
     if (tipCash.invalid || tipCard.invalid) { setError("amountError", "Bitte einen gültigen Betrag eingeben."); return; }
     if ((tipCash.cents !== null && tipCash.cents < 0) || (tipCard.cents !== null && tipCard.cents < 0)) {
@@ -1477,6 +1503,7 @@ function init() {
       hourlyWage: hasWage ? moneyString(wageCents) : null,
       tipCash: moneyString(tipCash.cents || 0),
       tipCard: moneyString(tipCard.cents || 0),
+      tipUnknown: tipUnknown,
       location: $("fLocation").value.trim() || null,
       note: $("fNote").value.trim() || null,
       createdAt: existing ? existing.createdAt : nowIso,
@@ -1654,6 +1681,7 @@ function init() {
   ["fDate", "fStart", "fEnd", "fBreak", "fTipCash", "fTipCard", "fWage"].forEach(function (id) {
     $(id).addEventListener("input", updatePreview);
   });
+  $("fTipUnknown").addEventListener("change", function () { syncTipUnknownUI(); updatePreview(); });
   $("fTipSeparate").addEventListener("change", function () {
     var separate = $("fTipSeparate").checked;
     $("fTipCardWrap").hidden = !separate;

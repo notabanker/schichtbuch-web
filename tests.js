@@ -88,7 +88,7 @@ const monthCsv = m.csvExportMonth([t2,january],2026,2);
 ok('A9 nur Monat', !monthCsv.includes('02.01.2027') && monthCsv.includes('15.03.2026'));
 eq('A9 Format bleibt', monthCsv.charCodeAt(0),0xFEFF);
 /* Null-Monate und aktueller Monat */
-eq('Monatssumme leer',m.breakdownMonth([],2026,2), {count:0,workDays:0,netMinutes:0,baseCents:0,tipCashCents:0,tipCardCents:0,tipCents:0,totalCents:0,effectiveHourlyCents:null,tipQuotaPercent:null,avgTipPerShiftCents:null,avgTotalPerShiftCents:null});
+eq('Monatssumme leer',m.breakdownMonth([],2026,2), {count:0,workDays:0,netMinutes:0,baseCents:0,tipCashCents:0,tipCardCents:0,tipCents:0,totalCents:0,effectiveHourlyCents:null,tipQuotaPercent:null,avgTipPerShiftCents:null,avgTotalPerShiftCents:null,tipKnownCount:0,tipUnknownCount:0,knownTotalCents:0});
 /* Schicht am Monatsübergang zählt nach start */
 const overnightValid = shift({start:m.localDateTime('2026-03-31','22:00',0).toISOString(),end:m.localDateTime('2026-04-01','04:00',0).toISOString()});
 eq('Monatsübergang nach Start',m.breakdownMonth([overnightValid],2026,2).count,1);
@@ -185,6 +185,25 @@ const volatileShifts = [wageShift('v1','2026-01-10',100), wageShift('v2','2026-0
   wageShift('v3','2026-03-10',100), wageShift('v4','2026-04-10',200)];
 ok('F6 volatiles Band > 0', m.forecastNextMonth(volatileShifts, [], 2026, 3, fcNow).earningsBandCents > 0);
 eq('F6 keine Historie → null', m.forecastNextMonth([], [], 2026, 3, fcNow), null);
+
+
+/* Trinkgeld unbekannt (U1–U5): TG zählt 0 €, bleibt aus TG-Statistiken heraus */
+const uKnown = shift({ id: 'u1', hourlyWage: '10.00', tipCash: '50.00', tipCard: '0.00' });
+const uUnknown = shift({ id: 'u2', hourlyWage: '10.00', tipCash: '99.00', tipCard: '0.00', tipUnknown: true });
+eq('U1 calc TG unbekannt = 0', m.calcShift(uUnknown).tipCents, 0);
+eq('U1 calc Gesamt nur Grundlohn', m.calcShift(uUnknown).totalCents, 2000);
+const uMonth = m.breakdownMonth([uKnown, uUnknown], 2026, 2);
+eq('U2 Monat Gesamt inkl. Grundlohn', uMonth.totalCents, 9000);
+eq('U2 TG-Summe nur bekannte', uMonth.tipCents, 5000);
+eq('U2 Zähler bekannt/unbekannt', [uMonth.tipKnownCount, uMonth.tipUnknownCount], [1, 1]);
+ok('U3 Quote nur über bekannte (71,43%)', Math.abs(uMonth.tipQuotaPercent - 71.428571) < 0.01, String(uMonth.tipQuotaPercent));
+eq('U3 Ø TG nur bekannte', uMonth.avgTipPerShiftCents, 5000);
+eq('U3 Ø Gesamt alle Schichten', uMonth.avgTotalPerShiftCents, 4500);
+const uAll = m.breakdownMonth([uUnknown], 2026, 2);
+eq('U4 nur unbekannt: Quote null', uAll.tipQuotaPercent, null);
+eq('U4 nur unbekannt: Ø TG null', uAll.avgTipPerShiftCents, null);
+eq('U5 validateRecord tipUnknown String', m.validateRecord(shift({ tipUnknown: 'ja' })), 'Trinkgeld unbekannt ist ungültig.');
+eq('U5 validateRecord tipUnknown true ok', m.validateRecord(shift({ tipUnknown: true })), null);
 
 console.log('---');
 console.log(`${checks-failures}/${checks} bestanden`);

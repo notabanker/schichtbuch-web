@@ -272,8 +272,11 @@
         <div class="form-row" id="fTipCashWrap"><span id="fTipCashLabel">Trinkgeld</span><input id="fTipCash" type="text" inputmode="decimal" placeholder="0,00" autocomplete="off" aria-label="Trinkgeld in Euro"></div>
         <div class="form-row form-row--last" id="fTipCardWrap" hidden><span>Karte</span><input id="fTipCard" type="text" inputmode="decimal" placeholder="0,00" autocomplete="off" aria-label="Trinkgeld Karte in Euro"></div>
       </div>
-      <label class="card sheet-card form-row form-row--last tip-split-toggle" for="fTipSeparate">
+      <label class="card sheet-card form-row form-row--last tip-split-toggle" id="fTipSeparateWrap" for="fTipSeparate">
         <span>Bar/Karte getrennt</span><input id="fTipSeparate" type="checkbox">
+      </label>
+      <label class="card sheet-card form-row form-row--last tip-split-toggle" for="fTipUnknown">
+        <span>Trinkgeld unbekannt<br><small class="row-hint">zählt 0 €, fließt nicht in TG-Statistiken ein</small></span><input id="fTipUnknown" type="checkbox">
       </label>
       <p class="form-error" id="amountError" role="alert" hidden></p>
 
