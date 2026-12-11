@@ -1249,7 +1249,8 @@ function init() {
       (shift.sales ? " · Umsatz " + fmtEUR(centsOf(shift.sales)) : "");
     var linkedCents = linkedExpenseCents(shift.id);
     var label = "Schicht " + fmtDateDE(start) + ", " + timeText + ", " + fmtHours(calc.netMinutes) +
-      ", Gesamtverdienst " + fmtEUR(calc.totalCents) +
+      ", Verdienst gesamt " + fmtEUR(calc.totalCents) +
+      (calc.effectiveHourlyCents === null ? "" : " (" + fmtEUR(calc.effectiveHourlyCents) + " pro Stunde)") +
       (linkedCents > 0 ? ", Ausgaben " + fmtEUR(linkedCents) + " abgezogen" : "") +
       (shift.tipUnknown ? ", Trinkgeld unbekannt" : "");
     return '<li><button type="button" class="shift-row" data-edit-id="' + escapeHtml(shift.id) +
@@ -1258,10 +1259,12 @@ function init() {
       '<span class="shift-row-sub">' + escapeHtml(sub) +
       (linkedCents > 0 ? ' · <span class="shift-row-expenses">−' + escapeHtml(fmtEUR(linkedCents)) + " Ausgaben</span>" : "") +
       '</span></span>' +
-      '<span class="shift-row-side"><span class="shift-row-total">' + fmtEUR(calc.totalCents) + "</span><br>" +
+      '<span class="shift-row-side"><span class="shift-row-total">' + fmtEUR(calc.totalCents) +
+      (calc.effectiveHourlyCents === null ? "" : ' <span class="amount-perhour">(' + escapeHtml(fmtEUR(calc.effectiveHourlyCents)) + "/h)</span>") +
+      "</span><br>" +
       '<span class="shift-row-tip' + (shift.tipUnknown ? ' shift-row-tip--unknown' : '') + '">' +
-      (shift.tipUnknown ? "TG unbekannt" : fmtEUR(calc.tipCents) + " TG" +
-        (calc.effectiveHourlyCents === null ? "" : " (" + fmtEUR(calc.effectiveHourlyCents) + "/h)")) + "</span></span></button></li>";
+      (shift.tipUnknown ? "TG unbekannt" : "davon TG " + fmtEUR(calc.tipCents) +
+        (calc.tipOutCents > 0 ? " \u00b7 Tip-Out \u2212" + fmtEUR(calc.tipOutCents) : "")) + "</span></span></button></li>";
   }
 
   function expenseRowHtml(expense, insideShift) {
@@ -2090,7 +2093,7 @@ function init() {
     var previewText = fmtHours(calc.netMinutes) + " · Grundlohn " +
       fmtEUR(calc.baseCents) + (tipUnknown ? " · Trinkgeld unbekannt" : " · Trinkgeld " + fmtEUR(calc.tipCents)) +
       (calc.tipOutCents > 0 ? " · Tip-Out −" + fmtEUR(calc.tipOutCents) : "") +
-      " · Gesamt " + fmtEUR(calc.totalCents) +
+      " · Verdienst gesamt " + fmtEUR(calc.totalCents) +
       (calc.effectiveHourlyCents === null ? "" : " (" + fmtEUR(calc.effectiveHourlyCents) + "/h)");
     if (sales.cents !== null && sales.cents > 0) {
       previewText += " · Umsatz " + fmtEUR(sales.cents) +
@@ -2417,8 +2420,17 @@ function init() {
         '<p class="empty-text">Starte mit dem Knopf oben oder erfasse sie manuell über +.</p></div>';
       return;
     }
-    wrap.innerHTML = '<h2 class="section-title">Heute</h2><div class="card"><ul class="row-list">' +
-      todays.map(shiftRowHtml).join("") + "</ul></div>";
+    var todayTotal = 0, todayMinutes = 0;
+    todays.forEach(function (s) {
+      var c = calcShift(s);
+      todayTotal += c.totalCents;
+      todayMinutes += c.netMinutes;
+    });
+    var todayPerHour = todayMinutes > 0 ? Math.round(todayTotal * 60 / todayMinutes) : null;
+    wrap.innerHTML = '<div class="today-head"><h2 class="section-title">Heute</h2>' +
+      '<span class="today-total">' + escapeHtml(fmtEUR(todayTotal)) +
+      (todayPerHour === null ? "" : " (" + escapeHtml(fmtEUR(todayPerHour)) + "/h)") + "</span></div>" +
+      '<div class="card"><ul class="row-list">' + todays.map(shiftRowHtml).join("") + "</ul></div>";
   }
 
   function renderClockCard() {
@@ -2830,7 +2842,7 @@ function init() {
       (calc.tipOutCents > 0 ? insightRow("Tip-Out", "−" + fmtEUR(calc.tipOutCents), "") : "") +
       (record.sales ? insightRow("Umsatz", fmtEUR(centsOf(record.sales)), "") +
         (record.tipUnknown ? "" : insightRow("TG-Quote auf Umsatz", fmtPercent1(calc.tipCents * 100 / centsOf(record.sales)), "")) : "") +
-      insightRow("Gesamt", fmtEUR(calc.totalCents) +
+      insightRow("Verdienst gesamt", fmtEUR(calc.totalCents) +
         (calc.effectiveHourlyCents === null ? "" : " (" + fmtEUR(calc.effectiveHourlyCents) + "/h)"), "");
   }
   function renderQuickSummary() {

@@ -1381,3 +1381,7 @@ main {
 }
 
 .amount-perhour { font-size: 0.62em; font-weight: 600; color: var(--secondary-label); white-space: nowrap; }
+
+/* Monats-/Tages-Summen (Gesamt + €/h) */
+.today-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.today-total { font-weight: 750; font-variant-numeric: tabular-nums; white-space: nowrap; }
