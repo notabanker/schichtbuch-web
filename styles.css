@@ -971,3 +971,102 @@ main {
 .split-dot--tip { background: var(--gold-fill); }
 .hero-split-of { font-size: 15px; font-weight: 600; color: var(--on-hero-dim); }
 .button--ghost { background: var(--glass-bg); border: 1px solid var(--glass-border); color: var(--accent); }
+
+/* Quick Entry: geführter Flow (Vollbild-Glas) */
+.quick-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  background: var(--glass-sheet);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  backdrop-filter: blur(28px) saturate(180%);
+}
+.quick-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 10px;
+  border-bottom: 0.5px solid var(--separator);
+}
+.quick-progress { flex: 1; max-width: 240px; text-align: center; }
+.quick-progress-label { font-size: 12px; font-weight: 600; color: var(--secondary-label); }
+.quick-bar { height: 5px; border-radius: 999px; background: var(--track); overflow: hidden; margin-top: 5px; }
+.quick-bar span { display: block; height: 100%; width: 16%; border-radius: inherit; background: var(--gold-fill); transition-property: width; transition-duration: 260ms; transition-timing-function: ease-out; }
+.quick-body { flex: 1; overflow-y: auto; width: 100%; max-width: 560px; margin: 0 auto; padding: 28px 20px 20px; }
+.quick-step { animation: view-enter 200ms ease-out; }
+.quick-title { font-size: 27px; font-weight: 750; letter-spacing: -0.02em; text-wrap: balance; }
+.quick-title--center { text-align: center; }
+.quick-hint { font-size: 15px; color: var(--secondary-label); margin-top: 6px; text-wrap: pretty; }
+.quick-label { font-size: 13px; font-weight: 600; color: var(--secondary-label); margin: 22px 2px 0; }
+.quick-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.quick-chip { min-height: 48px; padding: 0 18px; font-size: 15.5px; }
+.quick-time {
+  display: block;
+  width: 100%;
+  margin-top: 22px;
+  padding: 20px 12px;
+  font: inherit;
+  font-size: 42px;
+  font-weight: 700;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--label);
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 20px;
+  box-shadow: var(--shadow-card);
+}
+.quick-input {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 16px;
+  font: inherit;
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--label);
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 16px;
+}
+.quick-input::placeholder { color: var(--secondary-label); font-weight: 500; }
+.quick-field { display: block; margin-top: 18px; }
+.quick-field > span { display: block; font-size: 13px; font-weight: 600; color: var(--secondary-label); }
+.quick-field.is-disabled { opacity: 0.45; }
+.quick-toggle { margin: 14px 0 0; padding-left: 16px; padding-right: 16px; background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: 14px; }
+.quick-toggle input { width: 26px; min-width: 26px; accent-color: var(--accent); }
+.quick-detailed {
+  padding: 16px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.quick-done-icon {
+  width: 72px; height: 72px; margin: 10px auto 14px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, var(--brand-hi), var(--brand));
+  color: #FFFFFF;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 12px 28px rgba(70, 26, 58, 0.30);
+}
+.quick-done-icon svg { width: 34px; height: 34px; }
+
+/* Jahres-Rückblick (Wrapped) */
+.wrapped-hero {
+  padding: 22px 20px 18px;
+  margin-bottom: 12px;
+  background: linear-gradient(135deg, rgba(112, 52, 94, 0.92), rgba(48, 22, 44, 0.90));
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 14px 34px rgba(40, 14, 34, 0.32);
+  color: #FFFFFF;
+}
+.wrapped-year { font-size: 15px; font-weight: 700; letter-spacing: 0.08em; color: var(--on-hero-dim); }
+.wrapped-name { font-size: 13px; color: var(--on-hero-dim); margin-top: 2px; }
+.wrapped-total { font-size: 38px; font-weight: 780; letter-spacing: -0.02em; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.wrapped-sub { font-size: 14px; color: var(--on-hero-dim); margin-top: 4px; font-variant-numeric: tabular-nums; }
+.wrapped-grid { margin-bottom: 4px; }
+.wrapped-hero .split-bar { margin-top: 16px; }

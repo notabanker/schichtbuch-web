@@ -160,10 +160,24 @@
       <div id="analyticsMonthShifts"></div>
     </section>
 
+    <!-- Jahres-Rückblick (Wrapped) -->
+    <section class="view" data-view="rueckblick" aria-label="Jahresrückblick">
+      <div class="month-nav" aria-label="Jahr wechseln">
+        <button type="button" class="month-step" id="wrapPrev" aria-label="Vorheriges Jahr">‹</button>
+        <div class="month-nav-title"><h2 id="wrappedTitle"></h2><button type="button" class="today-link" id="wrapToday">Aktuelles Jahr</button></div>
+        <button type="button" class="month-step" id="wrapNext" aria-label="Nächstes Jahr">›</button>
+      </div>
+      <div id="wrappedContent"></div>
+    </section>
+
     <!-- Einstellungen -->
     <section class="view" data-view="einstellungen" aria-label="Einstellungen">
       <h2 class="section-title">Standards</h2>
       <div class="card">
+        <label class="form-row" for="setDisplayName">
+          <span>Dein Name</span>
+          <input id="setDisplayName" type="text" placeholder="für den Rückblick (optional)" autocomplete="off">
+        </label>
         <label class="form-row" for="setWage">
           <span>Standard-Stundenlohn</span>
           <input id="setWage" type="text" inputmode="decimal" placeholder="kein Standard" autocomplete="off">
@@ -193,6 +207,37 @@
       <p class="form-error" id="categoryError" role="alert" hidden></p>
       <button type="button" class="button button--prominent button--block" id="saveCategoryBtn">Kategorie hinzufügen</button>
       <button type="button" class="button button--ghost button--block" id="cancelCategoryEditBtn" hidden>Bearbeiten abbrechen</button>
+
+      <h2 class="section-title">Arbeitsorte &amp; Vorlagen</h2>
+      <div class="card">
+        <div id="venueList"></div>
+        <label class="form-row" for="venueName"><span>Arbeitsort</span><input id="venueName" type="text" placeholder="z. B. Theke Nord" autocomplete="off"></label>
+        <label class="form-row" for="venueWage"><span>Stundenlohn</span><input id="venueWage" type="text" inputmode="decimal" placeholder="optional" autocomplete="off"></label>
+        <div class="form-row form-row--last"><span>Farbe</span><div class="swatch-group" id="venueColors" role="group" aria-label="Farbe wählen"></div></div>
+      </div>
+      <p class="form-error" id="venueError" role="alert" hidden></p>
+      <button type="button" class="button button--prominent button--block" id="saveVenueBtn">Arbeitsort hinzufügen</button>
+      <button type="button" class="button button--ghost button--block" id="cancelVenueEditBtn" hidden>Bearbeiten abbrechen</button>
+
+      <div class="card" style="margin-top:12px">
+        <div id="templateList"></div>
+        <label class="form-row" for="tplLabel"><span>Vorlage</span><input id="tplLabel" type="text" placeholder="z. B. Standard Mo–Fr" autocomplete="off"></label>
+        <label class="form-row" for="tplVenue"><span>Arbeitsort</span><select id="tplVenue"><option value="">Kein Arbeitsort</option></select></label>
+        <label class="form-row" for="tplStart"><span>Beginn</span><input id="tplStart" type="time"></label>
+        <label class="form-row" for="tplEnd"><span>Ende</span><input id="tplEnd" type="time"></label>
+        <label class="form-row" for="tplBreak"><span>Pause (Min.)</span><input id="tplBreak" type="number" inputmode="numeric" min="0" step="5" value="0"></label>
+        <label class="form-row form-row--last" for="tplWage"><span>Stundenlohn</span><input id="tplWage" type="text" inputmode="decimal" placeholder="optional" autocomplete="off"></label>
+      </div>
+      <p class="form-error" id="templateError" role="alert" hidden></p>
+      <button type="button" class="button button--prominent button--block" id="saveTemplateBtn">Vorlage hinzufügen</button>
+      <button type="button" class="button button--ghost button--block" id="cancelTemplateEditBtn" hidden>Bearbeiten abbrechen</button>
+
+      <h2 class="section-title">Rückblick</h2>
+      <div class="card">
+        <button type="button" class="row-button row-button--last" id="openWrappedBtn">
+          <span>Dein Jahr öffnen (Wrapped)</span><span class="chevron">›</span>
+        </button>
+      </div>
 
       <h2 class="section-title">Export &amp; Backup</h2>
       <div class="card">
@@ -308,6 +353,66 @@
 
       <button type="button" class="button row-button--destructive sheet-delete" id="deleteShiftBtn" hidden>Schicht löschen</button>
     </form>
+  </div>
+
+  <!-- Quick Entry: geführter Flow nach der Schicht -->
+  <div class="quick-overlay" id="quickFlow" hidden>
+    <div class="quick-head">
+      <button type="button" class="sheet-cancel" id="quickBackBtn">Abbrechen</button>
+      <div class="quick-progress">
+        <span class="quick-progress-label" id="quickStepLabel">Schritt 1 von 6</span>
+        <div class="quick-bar"><span id="quickBarFill"></span></div>
+      </div>
+      <button type="button" class="sheet-done" id="quickNextBtn">Weiter</button>
+    </div>
+    <div class="quick-body">
+      <section class="quick-step" data-qstep="0">
+        <h2 class="quick-title">Wie war die Schicht?</h2>
+        <p class="quick-hint">Vorlage antippen oder frei eintragen.</p>
+        <div class="quick-chips" id="quickTemplates"></div>
+      </section>
+      <section class="quick-step" data-qstep="1" hidden>
+        <h2 class="quick-title">Anfangszeit</h2>
+        <p class="quick-hint" id="quickDateLabel"></p>
+        <input class="quick-time" id="qStart" type="time" aria-label="Anfangszeit">
+      </section>
+      <section class="quick-step" data-qstep="2" hidden>
+        <h2 class="quick-title">Endzeit</h2>
+        <input class="quick-time" id="qEnd" type="time" aria-label="Endzeit">
+        <div class="quick-chips"><button type="button" class="chip quick-chip" id="qNowBtn">Jetzt beendet</button></div>
+        <p class="quick-label">Pause (Minuten)</p>
+        <div class="quick-chips" id="qBreakChips"></div>
+        <p class="hint-text" id="qNextDayHint" hidden></p>
+      </section>
+      <section class="quick-step" data-qstep="3" hidden>
+        <h2 class="quick-title">Welcher Laden?</h2>
+        <div class="quick-chips" id="quickVenues"></div>
+        <input class="quick-input" id="qLocation" type="text" placeholder="Name des Ladens (optional)" autocomplete="off" aria-label="Arbeitsort">
+      </section>
+      <section class="quick-step" data-qstep="4" hidden>
+        <h2 class="quick-title">Lohn &amp; Trinkgeld</h2>
+        <label class="quick-field"><span>Stundenlohn</span><input class="quick-input" id="qWage" type="text" inputmode="decimal" placeholder="Standard" autocomplete="off"></label>
+        <label class="quick-field" id="qTipWrap"><span>Trinkgeld</span><input class="quick-input" id="qTip" type="text" inputmode="decimal" placeholder="0,00" autocomplete="off"></label>
+        <label class="quick-field" id="qTipCardWrap" hidden><span>Karte</span><input class="quick-input" id="qTipCard" type="text" inputmode="decimal" placeholder="0,00" autocomplete="off"></label>
+        <label class="form-row tip-split-toggle quick-toggle" id="qTipSeparateWrap" for="qTipSeparate"><span>Bar/Karte getrennt</span><input id="qTipSeparate" type="checkbox"></label>
+        <label class="form-row tip-split-toggle quick-toggle" id="qTipUnknownWrap" for="qTipUnknown"><span>Trinkgeld unbekannt</span><input id="qTipUnknown" type="checkbox"></label>
+      </section>
+      <section class="quick-step" data-qstep="5" hidden>
+        <div id="quickConfirm">
+          <h2 class="quick-title">Alles klar?</h2>
+          <div class="card"><div id="quickSummary"></div></div>
+        </div>
+        <div id="quickDone" hidden>
+          <div class="quick-done-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5L19.5 7"/></svg></div>
+          <h2 class="quick-title quick-title--center">Schicht gespeichert</h2>
+          <div class="card"><div id="quickDoneSummary"></div></div>
+          <button type="button" class="button button--prominent button--block" id="quickEditBtn">Details bearbeiten</button>
+          <button type="button" class="button button--ghost button--block" id="quickDoneBtn">Fertig</button>
+        </div>
+      </section>
+      <p class="form-error" id="quickError" role="alert" hidden></p>
+    </div>
+    <button type="button" class="quick-detailed" id="quickDetailedBtn">Ausführlich erfassen …</button>
   </div>
 
   <!-- Ausgaben-Sheet -->

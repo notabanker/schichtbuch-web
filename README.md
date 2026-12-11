@@ -63,6 +63,11 @@ Arbeitstage, Stunden, effektiver Stundenlohn, Trinkgeldquote,
 **C3 pro Woche/pro Monat**; **nach Wochentag**; **nach Ort**; **Highlights**;
 Schichtenliste; **Monat als CSV**.
 
+**Quick Entry** – der + -Button startet einen geführten Flow (Vorlage →
+Anfangszeit → Endzeit mit „Jetzt beendet“ + Pausen-Chips → Laden →
+Stundenlohn/Trinkgeld → Prüfen → Speichern mit Erfolgs-Screen);
+„Ausführlich erfassen …“ öffnet das klassische Sheet.
+
 **Schichten erfassen** – Datum, Beginn, Ende (Folgetag automatisch), Pause,
 Trinkgeld **gesamt** oder **bar/Karte getrennt**, optional
 Stundenlohn/Ort/Notiz, Live-Vorschau; Bearbeiten/Löschen; Liste nach Monat.
@@ -79,6 +84,13 @@ Jede Ausgabe kann optional an eine Schicht verlinkt werden (Auswahl im
 Ausgaben-Sheet, vom Schicht-Editor aus vorausgewählt): Die Schicht zeigt die
 verlinkten Ausgaben als Abzug („Ausgaben zu dieser Schicht“, Vorschau
 „Nach Ausgaben …“), die Schichten-Liste markiert „−X Ausgaben“.
+
+**Profil** – Dein Name (für den Rückblick), Arbeitsorte (Läden) mit
+Standard-Stundenlohn und Farbe, feste Schicht-Vorlagen (Zeiten, Pause,
+Arbeitsort, Lohn) für den Quick Entry; **Jahres-Rückblick (Wrapped)** pro
+Kalenderjahr: Gesamtsumme, Gehalt/TG-Split, Quote, Arbeitstage, aus der
+Kasse genommen sowie Superlative (bester Monat/Tag, längste Schicht,
+stärkster Wochentag, Top-Arbeitsort).
 
 **Einstellungen** – Standard-Stundenlohn/-Pause/-Ort; CSV-Export;
 JSON-Backup (Schichten **und** Ausgaben); Import Zusammenführen nach
@@ -108,7 +120,7 @@ Safari-Browser-Freigabe.
 | Datei | Zweck |
 |---|---|
 | `index.html`, `styles.css`, `app.js` | App + Analytics |
-| `sw.js` | Network-first + Offline-Cache, API niemals cachen, Cache `tipsyledger-web-v12` |
+| `sw.js` | Network-first + Offline-Cache, API niemals cachen, Cache `tipsyledger-web-v13-quickentry` |
 | `manifest.webmanifest`, `icons/` | Installation + Icons |
 | `tests.js` | Node-Regressionstests |
 | `docs/V2-PLAN.md` | V2-Plan / Nicht-Ziele |

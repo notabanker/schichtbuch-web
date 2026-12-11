@@ -226,6 +226,16 @@ eq('K3 Backup-Kategorien Roundtrip', catRound.categories.map(c => c.key), ['kaff
 eq('K3 Backup-Ausgaben mit eigener Kategorie ok', catRound.expenses.length, 3);
 eq('K4 knownBaseCents nur bekannte', m.breakdownMonth([uKnown, uUnknown], 2026, 2).knownBaseCents, 2000);
 
+
+/* Jahres-Rückblick (Y1–Y3) */
+const yr = m.yearReview([uKnown, uUnknown], [expense({})], 2026);
+eq('Y1 Anzahl', yr.shiftCount, 2);
+eq('Y1 Gesamtsumme', yr.totalCents, 9000);
+ok('Y1 Quote nur bekannte', Math.abs(yr.tipQuotaPercent - 71.428571) < 0.01, String(yr.tipQuotaPercent));
+eq('Y2 Ausgaben Jahr', yr.expensesTotalCents, 1250);
+eq('Y2 bester Monat', yr.bestMonth && yr.bestMonth.key, '2026-03');
+eq('Y3 Leerjahr', m.yearReview([], [], 1999).shiftCount, 0);
+
 console.log('---');
 console.log(`${checks-failures}/${checks} bestanden`);
 if (failures) process.exit(1);
