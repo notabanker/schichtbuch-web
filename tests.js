@@ -329,6 +329,13 @@ eq('V2 leerer Monat', m.venueStats([], 2026, 0), []);
 /* CSV-Formel-Schutz (H1) */
 ok('H1 CSV-Formel neutralisiert', m.csvExport([Object.assign({}, t2, { location: '=1+1', note: '@SUM(A1:B2)' })]).includes("'=1+1;'@SUM(A1:B2)"));
 
+
+/* Startzeit-Presets als Uhrzeiten (U4–U5) */
+eq('U4 Halbstunden um 15:12', m.clockPresetDates(new Date(2026, 0, 1, 15, 12)).map((d) => d.getHours() * 60 + d.getMinutes()), [900, 930, 960]);
+eq('U4 Halbstunden um 15:47', m.clockPresetDates(new Date(2026, 0, 1, 15, 47)).map((d) => d.getHours() * 60 + d.getMinutes()), [930, 960, 990]);
+const uRoll = m.clockPresetDates(new Date(2026, 0, 1, 23, 50));
+eq('U5 Tageswechsel in Vorschau', [uRoll[2].getDate(), uRoll[2].getHours(), uRoll[2].getMinutes()], [2, 0, 30]);
+
 console.log('---');
 console.log(`${checks-failures}/${checks} bestanden`);
 if (failures) process.exit(1);

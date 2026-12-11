@@ -568,6 +568,12 @@ function venueStats(shifts, year, monthIndex) {
   }).sort(function (a, b) { return b.totalCents - a.totalCents; });
 }
 
+/* Drei Startzeit-Marken im Halbstunden-Raster rund um jetzt (fuer die Startseite ohne Vorlagen). */
+function clockPresetDates(now) {
+  var base = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours(), now.getMinutes() >= 30 ? 30 : 0, 0, 0);
+  return [0, 30, 60].map(function (addMinutes) { return new Date(base.getTime() + addMinutes * 60000); });
+}
+
 function mondayStart(date) {
   var day = new Date(date.getFullYear(), date.getMonth(), date.getDate());
   var daysSinceMonday = (day.getDay() + 6) % 7;
@@ -1161,7 +1167,7 @@ if (typeof module !== "undefined" && module.exports) {
     grossMinutesBetween: grossMinutesBetween, csvExport: csvExport, makeBackup: makeBackup,
     parseBackup: parseBackup, mergeImport: mergeImport, validateRecord: validateRecord,
     localDateTime: localDateTime, lastSixMonths: lastSixMonths,
-    breakdownMonth: breakdownMonth, compareValues: compareValues, monthlySeries: monthlySeries, forecastNextMonth: forecastNextMonth, yearReview: yearReview, shouldShowOnboarding: shouldShowOnboarding, tipRecords: tipRecords, brokenTipRecords: brokenTipRecords, goalProgress: goalProgress, roundClockTime: roundClockTime, calendarMonth: calendarMonth, venueStats: venueStats,
+    breakdownMonth: breakdownMonth, compareValues: compareValues, monthlySeries: monthlySeries, forecastNextMonth: forecastNextMonth, yearReview: yearReview, shouldShowOnboarding: shouldShowOnboarding, tipRecords: tipRecords, brokenTipRecords: brokenTipRecords, goalProgress: goalProgress, roundClockTime: roundClockTime, calendarMonth: calendarMonth, venueStats: venueStats, clockPresetDates: clockPresetDates,
     weeksInMonth: weeksInMonth, weekdayBreakdown: weekdayBreakdown, locationBreakdown: locationBreakdown,
     dailyTotals: dailyTotals, highlights: highlights, csvExportMonth: csvExportMonth,
     shiftsInMonth: shiftsInMonth, monthFromKey: monthFromKey,
@@ -2274,7 +2280,7 @@ function init() {
   }
   function getSelectedStartDate() {
     var preset = selectedStartPreset;
-    if (preset && preset.type === "relative") return new Date(Date.now() - preset.minutesAgo * 60000);
+    if (preset && preset.type === "clock") return new Date(preset.iso);
     var tpl = null;
     if (preset && preset.type === "template") {
       tpl = shiftTemplates.filter(function (t) { return t.id === preset.templateId; })[0] || null;
@@ -2286,9 +2292,8 @@ function init() {
     var preset = selectedStartPreset;
     if (!preset) return null;
     var d = getSelectedStartDate();
-    if (preset.type === "relative") {
-      return preset.minutesAgo === 0 ? "Start: jetzt" :
-        "Start: vor " + (preset.minutesAgo / 60) + " Std. (" + fmtTimeDE(d) + " Uhr)";
+    if (preset.type === "clock") {
+      return "Start: " + fmtDateDE(d) + " \u00b7 " + fmtTimeDE(d) + " Uhr";
     }
     var tpl = shiftTemplates.filter(function (t) { return t.id === preset.templateId; })[0];
     return "Start: " + fmtDateDE(d) + " · " + fmtTimeDE(d) + " Uhr" + (tpl ? " · " + tpl.label : "");
@@ -2301,7 +2306,8 @@ function init() {
     var hadPreset = !!selectedStartPreset;
     if (!selectedStartPreset) {
       var suggested = suggestTemplate();
-      selectedStartPreset = suggested ? { type: "template", templateId: suggested.id } : { type: "relative", minutesAgo: 0 };
+      selectedStartPreset = suggested ? { type: "template", templateId: suggested.id }
+        : { type: "clock", iso: clockPresetDates(new Date())[0].toISOString() };
     }
     var label = '<p class="start-presets-label">Startzeit wählen</p>';
     if (shiftTemplates.length) {
@@ -2315,12 +2321,15 @@ function init() {
           (venue ? " · " + escapeHtml(venue.name) : "") + "</span></button>";
       }).join("") + "</div>";
     } else {
-      wrap.innerHTML = label + '<div class="start-presets-row">' + [0, 60, 120].map(function (minutesAgo) {
-        var sel = selectedStartPreset.type === "relative" && selectedStartPreset.minutesAgo === minutesAgo;
-        var txt = minutesAgo === 0 ? "Jetzt" : "−" + (minutesAgo / 60) + " Std.";
+      var todayDate = new Date();
+      wrap.innerHTML = label + '<div class="start-presets-row">' + clockPresetDates(todayDate).map(function (d) {
+        var iso = d.toISOString();
+        var sel = selectedStartPreset.type === "clock" && selectedStartPreset.iso === iso;
+        var sameDay = d.getFullYear() === todayDate.getFullYear() && d.getMonth() === todayDate.getMonth() && d.getDate() === todayDate.getDate();
         return '<button type="button" class="start-preset start-preset--rel' + (sel ? " is-selected" : "") +
-          '" data-start-rel="' + minutesAgo + '" aria-pressed="' + sel + '">' +
-          '<span class="start-preset-label">' + txt + "</span></button>";
+          '" data-start-clock="' + escapeHtml(iso) + '" aria-pressed="' + sel + '">' +
+          '<span class="start-preset-label">' + fmtTimeDE(d) + "</span>" +
+          '<span class="start-preset-sub">' + (sameDay ? "heute" : escapeHtml(fmtDateShortDE(d))) + "</span></button>";
       }).join("") + "</div>";
     }
     if (!hadPreset) renderClockCard();
@@ -2333,9 +2342,9 @@ function init() {
       renderClockCard();
       return;
     }
-    var relBtn = event.target.closest("[data-start-rel]");
-    if (relBtn) {
-      selectedStartPreset = { type: "relative", minutesAgo: Number(relBtn.getAttribute("data-start-rel")) };
+    var clockBtn = event.target.closest("[data-start-clock]");
+    if (clockBtn) {
+      selectedStartPreset = { type: "clock", iso: clockBtn.getAttribute("data-start-clock") };
       renderStartPresets();
       renderClockCard();
     }
