@@ -369,12 +369,12 @@
   <!-- Onboarding: einmalige Einrichtung -->
   <div class="quick-overlay" id="onboardingOverlay" hidden>
     <div class="quick-head">
-      <button type="button" class="sheet-cancel" id="obBackBtn">Später</button>
+      <button type="button" class="sheet-cancel" id="obAbortBtn">Später</button>
       <div class="quick-progress">
         <span class="quick-progress-label" id="obStepLabel">Schritt 1 von 6</span>
         <div class="quick-bar"><span id="obBarFill"></span></div>
       </div>
-      <button type="button" class="sheet-done" id="obNextBtn">Weiter</button>
+      <span class="quick-head-spacer" aria-hidden="true"></span>
     </div>
     <div class="quick-body">
       <section class="quick-step" data-obstep="0">
@@ -416,17 +416,21 @@
       </section>
       <p class="form-error" id="obError" role="alert" hidden></p>
     </div>
+    <div class="quick-nav" id="obNav">
+      <button type="button" class="button button--ghost quick-back-btn" id="obBackBtn" hidden>‹ Zurück</button>
+      <button type="button" class="button button--prominent quick-next-btn" id="obNextBtn">Weiter</button>
+    </div>
   </div>
 
   <!-- Quick Entry: geführter Flow nach der Schicht -->
   <div class="quick-overlay" id="quickFlow" hidden>
     <div class="quick-head">
-      <button type="button" class="sheet-cancel" id="quickBackBtn">Abbrechen</button>
+      <button type="button" class="sheet-cancel" id="quickAbortBtn">Abbrechen</button>
       <div class="quick-progress">
         <span class="quick-progress-label" id="quickStepLabel">Schritt 1 von 6</span>
         <div class="quick-bar"><span id="quickBarFill"></span></div>
       </div>
-      <button type="button" class="sheet-done" id="quickNextBtn">Weiter</button>
+      <span class="quick-head-spacer" aria-hidden="true"></span>
     </div>
     <div class="quick-body">
       <section class="quick-step" data-qstep="0">
@@ -477,6 +481,10 @@
         </div>
       </section>
       <p class="form-error" id="quickError" role="alert" hidden></p>
+    </div>
+    <div class="quick-nav" id="quickNav">
+      <button type="button" class="button button--ghost quick-back-btn" id="quickBackBtn" hidden>‹ Zurück</button>
+      <button type="button" class="button button--prominent quick-next-btn" id="quickNextBtn">Weiter</button>
     </div>
     <button type="button" class="quick-detailed" id="quickDetailedBtn">Ausführlich erfassen …</button>
   </div>

@@ -2107,6 +2107,7 @@ function init() {
     if (!activeShift) return;
     var started = roundClockTime(new Date(activeShift.startedAt));
     var ended = roundClockTime(new Date());
+    if (ended <= started) ended = new Date(started.getTime() + 60000);
     openQuickFlow({
       fromClock: true,
       startDateStr: dateInputValue(started),
@@ -2202,7 +2203,7 @@ function init() {
     });
     $("obStepLabel").textContent = "Schritt " + (step + 1) + " von 6";
     $("obBarFill").style.width = ((step + 1) / 6 * 100) + "%";
-    $("obBackBtn").textContent = step === 0 ? "Später" : "‹ Zurück";
+    $("obBackBtn").hidden = step === 0;
     $("obNextBtn").textContent = step === 5 ? "Los geht's" : "Weiter";
     if (step === 5) renderObSummary();
   }
@@ -2281,14 +2282,13 @@ function init() {
     }
     return true;
   }
+  $("obAbortBtn").addEventListener("click", function () {
+    settings.onboardedAt = new Date().toISOString();
+    saveSettings(settings);
+    closeOnboarding();
+  });
   $("obBackBtn").addEventListener("click", function () {
-    if (obStep === 0) {
-      settings.onboardedAt = new Date().toISOString();
-      saveSettings(settings);
-      closeOnboarding();
-      return;
-    }
-    showObStep(obStep - 1);
+    if (obStep > 0) showObStep(obStep - 1);
   });
   $("obNextBtn").addEventListener("click", function () {
     setObError("");
@@ -2402,7 +2402,9 @@ function init() {
     });
     $("quickStepLabel").textContent = "Schritt " + (step + 1) + " von 6";
     $("quickBarFill").style.width = ((step + 1) / 6 * 100) + "%";
-    $("quickBackBtn").textContent = quickSavedId ? "Schließen" : (step === 0 ? "Abbrechen" : "‹ Zurück");
+    $("quickBackBtn").hidden = step === 0 || !!quickSavedId;
+    $("quickAbortBtn").hidden = !!quickSavedId;
+    $("quickNav").hidden = !!quickSavedId;
     $("quickNextBtn").hidden = !!quickSavedId;
     $("quickDetailedBtn").style.visibility = (step === 5 || quickSavedId) ? "hidden" : "visible";
     $("quickNextBtn").textContent = step === 4 ? "Prüfen" : (step === 5 ? "Speichern" : "Weiter");
@@ -2565,6 +2567,7 @@ function init() {
     updateQuickNextDayHint();
     showQuickStep(2);
   }
+  $("quickAbortBtn").addEventListener("click", closeQuickFlow);
   $("quickBackBtn").addEventListener("click", function () {
     if (quickSavedId || quickStep === 0) closeQuickFlow();
     else showQuickStep(quickStep - 1);
