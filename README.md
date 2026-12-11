@@ -48,8 +48,8 @@ Anpassung erforderlich.
 ## Umfang V2
 
 **Übersicht** – Monat blättern; Gesamtverdienst, Trinkgeld, Stunden,
-Schichten, Ausgaben, Übrig (Hero) mit Vormonats-Vergleichen;
-**Prognose nächster Monat** (Verdienst + Übrig, Trend + Monatsbasis über bis
+Schichten, Ausgaben, Cash in Tasch' mit Vormonats-Vergleichen;
+**Prognose nächster Monat** (Verdienst + Cash in Tasch', Trend + Monatsbasis über bis
 zu 24 abgeschlossene Monate, Spanne ±RMSE, Ausgaben-Ø 3 Monate,
 bereits eingetragene Schichten zählen fest) als Karte + goldene
 Prognose-Zeile im Verlauf-Chart („Verlauf & Prognose“);
@@ -88,8 +88,8 @@ Schnappschuss: eigener Stundenlohn → sonst Standard → sonst `nil`.
 
 **Ausgaben** – eigene Monatsseite für direkte Ausgaben:
 **Weed, Koks, Zigaretten, Essen, Sonstiges**; Datum, Betrag, Notiz;
-Monatssumme, Summe je Kategorie, Verdienst und Übrig; Bearbeiten/Löschen;
-Monat als CSV. Das Dashboard zeigt zusätzlich **Ausgaben** und **Übrig**.
+Monatssumme, Summe je Kategorie, Verdienst und Cash in Tasch'; Bearbeiten/Löschen;
+Monat als CSV. Das Dashboard zeigt zusätzlich **Ausgaben** und **Cash in Tasch'**.
 Jede Ausgabe kann optional an eine Schicht verlinkt werden (Auswahl im
 Ausgaben-Sheet, vom Schicht-Editor aus vorausgewählt): Die Schicht zeigt die
 verlinkten Ausgaben als Abzug („Ausgaben zu dieser Schicht“, Vorschau
@@ -136,7 +136,7 @@ Safari-Browser-Freigabe.
 | Datei | Zweck |
 |---|---|
 | `index.html`, `styles.css`, `app.js` | App + Analytics |
-| `sw.js` | Network-first + Offline-Cache, API niemals cachen, Cache `tipsyledger-web-v15-tiprekorde` |
+| `sw.js` | Network-first + Offline-Cache, API niemals cachen, Cache `tipsyledger-web-v16-cashintasch` |
 | `manifest.webmanifest`, `icons/` | Installation + Icons |
 | `tests.js` | Node-Regressionstests |
 | `docs/V2-PLAN.md` | V2-Plan / Nicht-Ziele |

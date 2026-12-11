@@ -250,7 +250,7 @@ function monthlySeries(shifts, endingYear, endingMonthIndex, count) {
    - Band: ± RMSE der Trainingsresiduen (bei <4 Monaten: ±25% des Modells).
    - Bereits eingetragene Schichten im Zielmonat zählen fest; der Modellteil
      deckt nur die noch nicht abgedeckten Tage ab (keine Doppelzählung).
-   - Übrig = Verdienst-Prognose − Ø Ausgaben der letzten 3 Trainingsmonate.
+   - Cash in Tasch' = Verdienst-Prognose − Ø Ausgaben der letzten 3 Trainingsmonate.
    Gibt null zurück, wenn es noch keine aktive Schicht-Historie gibt. */
 function forecastNextMonth(shifts, expenses, baseYear, baseMonthIndex, now) {
   var nowDate = now || new Date();
@@ -1537,7 +1537,7 @@ function init() {
       '<div class="forecast-grid">' +
         '<div><p class="forecast-label">Verdienst</p><p class="forecast-value">≈ ' + escapeHtml(fmtEUR(forecast.earningsCents)) + '</p>' +
         '<p class="forecast-band">Spanne ± ' + escapeHtml(fmtEUR(forecast.earningsBandCents)) + "</p></div>" +
-        '<div><p class="forecast-label">Übrig</p><p class="forecast-value">≈ ' + escapeHtml(fmtEUR(forecast.remainingCents)) + "</p>" +
+        '<div><p class="forecast-label">Cash in Tasch\'</p><p class="forecast-value">≈ ' + escapeHtml(fmtEUR(forecast.remainingCents)) + "</p>" +
         '<p class="forecast-band">nach Ø Ausgaben</p></div>' +
       "</div>" +
       '<p class="forecast-meta">' + escapeHtml(meta.join(" · ")) + "</p>";
@@ -1562,7 +1562,7 @@ function init() {
       kpiTile("Gesamtverdienst", fmtEUR(month.totalCents), month.totalCents, previous.totalCents, fmtEUR),
       kpiTile("Trinkgeld", fmtEUR(month.tipCents), month.tipCents, previous.tipCents, fmtEUR),
       kpiTile("Ausgaben", fmtEUR(monthExpenses.totalCents), monthExpenses.totalCents, previousExpenses.totalCents, fmtEUR),
-      kpiTile("Übrig", fmtEUR(monthRemaining), monthRemaining, previousRemaining, fmtEUR),
+      kpiTile("Cash in Tasch'", fmtEUR(monthRemaining), monthRemaining, previousRemaining, fmtEUR),
       kpiTile("Stunden", fmtHours(month.netMinutes), month.netMinutes, previous.netMinutes, fmtHours),
       kpiTile("Schichten", String(month.count), month.count, previous.count, function (v) { return String(Math.round(v)); })
     ].join("");
@@ -1643,7 +1643,7 @@ function init() {
     document.getElementById("expenseKpis").innerHTML = [
       kpiTile("Aus der Kasse genommen", fmtEUR(totals.totalCents), totals.totalCents, previous.totalCents, fmtEUR, "kpi-card--hero"),
       kpiTile("Verdienst", fmtEUR(income), income, breakdownMonth(shifts, previousDate.getFullYear(), previousDate.getMonth()).totalCents, fmtEUR),
-      kpiTile("Übrig", fmtEUR(remaining), remaining, income - previous.totalCents, fmtEUR),
+      kpiTile("Cash in Tasch'", fmtEUR(remaining), remaining, income - previous.totalCents, fmtEUR),
       kpiTile("Einträge", String(totals.count), totals.count, previous.count, function (v) { return String(Math.round(v)); }, "kpi-card--wide")
     ].join("");
 
