@@ -791,8 +791,9 @@ function init() {
       escapeHtml(formatter(Math.abs(comparison.absolute)) + percent) + "</span>";
   }
 
-  function kpiTile(label, value, current, previous, formatter) {
-    return '<article class="kpi-card"><p class="kpi-label">' + escapeHtml(label) + '</p>' +
+  function kpiTile(label, value, current, previous, formatter, variant) {
+    var cls = "kpi-card" + (variant ? " " + variant : "");
+    return '<article class="' + cls + '"><p class="kpi-label">' + escapeHtml(label) + '</p>' +
       '<p class="kpi-value">' + escapeHtml(value) + '</p>' +
       '<p class="kpi-comparison">' + comparisonHtml(current, previous, formatter) + '</p>' +
       '<p class="kpi-sublabel">Vormonat</p></article>';
@@ -824,7 +825,7 @@ function init() {
   function renderChartC1(monthDate) {
     var year = monthDate.getFullYear(), monthIndex = monthDate.getMonth();
     var series = monthlySeries(shifts, year, monthIndex, 12);
-    var aria = "C1 Verdienst pro Monat: " + series.map(function (p) {
+    var aria = "Verdienst pro Monat: " + series.map(function (p) {
       return (p.label || monthShortLabel(p.year, p.monthIndex)) + " " + fmtEUR(p.totalCents);
     }).join(", ");
     renderSimpleBars("chartC1", series, function (p) { return p.totalCents; }, fmtEUR, aria, monthShiftKey(year, monthIndex));
@@ -844,7 +845,7 @@ function init() {
         '<span class="hbar-fill hbar-fill--tip" style="width:' + tipPct.toFixed(3) + '%"></span></span>' +
         '<span class="hbar-value">' + escapeHtml(fmtEUR(point.totalCents)) + '</span></div>';
     }).join("");
-    el.setAttribute("aria-label", "C2 Grundlohn und Trinkgeld pro Monat, gestapelt. " + series.map(function (p) {
+    el.setAttribute("aria-label", "Grundlohn und Trinkgeld pro Monat, gestapelt. " + series.map(function (p) {
       return monthShortLabel(p.year, p.monthIndex) + " Grundlohn " + fmtEUR(p.baseCents) + ", Trinkgeld " + fmtEUR(p.tipCents);
     }).join(", "));
   }
@@ -854,12 +855,12 @@ function init() {
     var series, heading;
     if (granularity === "week") {
       series = weeksInMonth(shifts, year, monthIndex);
-      heading = "C3 Stunden pro Woche, Wochenbeginn Montag";
+      heading = "Stunden pro Woche, Wochenbeginn Montag";
     } else {
       series = monthlySeries(shifts, year, monthIndex, 12).map(function (point) {
         return { label: point.label, netMinutes: point.netMinutes };
       });
-      heading = "C3 Stunden pro Monat";
+      heading = "Stunden pro Monat";
     }
     var aria = heading + ": " + series.map(function (p) {
       return (p.label || p.weekStartKey) + " " + fmtHours(p.netMinutes || 0);
@@ -890,7 +891,7 @@ function init() {
       }
     });
     if (currentSegment.length) segments.push(currentSegment);
-    var svg = '<svg class="line-chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="C4 Trinkgeldquote in Prozent pro Monat als Linie. Monate ohne Verdienst haben keinen Punkt.">';
+    var svg = '<svg class="line-chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Trinkgeldquote in Prozent pro Monat als Linie. Monate ohne Verdienst haben keinen Punkt.">';
     [0, scaleMax / 2, scaleMax].forEach(function (tick) {
       var yy = y(tick);
       svg += '<line class="grid-line" x1="' + padL + '" x2="' + (W - padR) + '" y1="' + yy.toFixed(2) + '" y2="' + yy.toFixed(2) + '"></line>';
@@ -1026,12 +1027,13 @@ function init() {
     var anyData = shiftsAnywhere || expenses.length > 0;
     document.getElementById("dashboardMonthTitle").textContent = monthLabel(monthKeyOf(monthDate));
     document.getElementById("kpiGrid").innerHTML = [
+      kpiTile("Übrig", fmtEUR(monthRemaining), monthRemaining, previousRemaining, fmtEUR,
+        "kpi-card--hero" + (monthRemaining < 0 ? " kpi-card--negative" : "")),
       kpiTile("Gesamtverdienst", fmtEUR(month.totalCents), month.totalCents, previous.totalCents, fmtEUR),
+      kpiTile("Ausgaben", fmtEUR(monthExpenses.totalCents), monthExpenses.totalCents, previousExpenses.totalCents, fmtEUR),
       kpiTile("Trinkgeld", fmtEUR(month.tipCents), month.tipCents, previous.tipCents, fmtEUR),
       kpiTile("Stunden", fmtHours(month.netMinutes), month.netMinutes, previous.netMinutes, fmtHours),
-      kpiTile("Schichten", String(month.count), month.count, previous.count, function (v) { return String(Math.round(v)); }),
-      kpiTile("Ausgaben", fmtEUR(monthExpenses.totalCents), monthExpenses.totalCents, previousExpenses.totalCents, fmtEUR),
-      kpiTile("Übrig", fmtEUR(monthRemaining), monthRemaining, previousRemaining, fmtEUR)
+      kpiTile("Schichten", String(month.count), month.count, previous.count, function (v) { return String(Math.round(v)); }, "kpi-card--wide")
     ].join("");
     document.getElementById("dashboardEmpty").hidden = anyData;
     document.getElementById("dashboardMonthSection").hidden = !anyData;
@@ -1098,10 +1100,11 @@ function init() {
     var remaining = income - totals.totalCents;
     document.getElementById("expensesMonthTitle").textContent = monthLabel(monthKeyOf(monthDate));
     document.getElementById("expenseKpis").innerHTML = [
+      kpiTile("Übrig", fmtEUR(remaining), remaining, previous.totalCents === null ? null : income - previous.totalCents, fmtEUR,
+        "kpi-card--hero" + (remaining < 0 ? " kpi-card--negative" : "")),
       kpiTile("Ausgaben", fmtEUR(totals.totalCents), totals.totalCents, previous.totalCents, fmtEUR),
       kpiTile("Verdienst", fmtEUR(income), income, breakdownMonth(shifts, previousDate.getFullYear(), previousDate.getMonth()).totalCents, fmtEUR),
-      kpiTile("Übrig", fmtEUR(remaining), remaining, previous.totalCents === null ? null : income - previous.totalCents, fmtEUR),
-      kpiTile("Einträge", String(totals.count), totals.count, previous.count, function (v) { return String(Math.round(v)); })
+      kpiTile("Einträge", String(totals.count), totals.count, previous.count, function (v) { return String(Math.round(v)); }, "kpi-card--wide")
     ].join("");
 
     var max = Math.max.apply(null, totals.byCategory.map(function (row) { return row.cents; }).concat([1]));

@@ -7,21 +7,27 @@
   <meta name="description" content="Arbeitsschichten und Trinkgeld lokal erfassen – offline, installierbar, ohne Konto.">
   <!-- Installierbar / PWA + iOS-Home-Screen -->
   <link rel="manifest" href="manifest.webmanifest">
-  <meta name="theme-color" content="#1F3FA8">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#122E4A">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0A0F16">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Schichtbuch">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="icon" type="image/svg+xml" href="icons/logo.svg">
   <link rel="icon" type="image/png" href="icons/icon-192.png">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <header class="large-title-bar" id="largeTitleBar">
-    <h1 id="viewTitle">Übersicht</h1>
+  <header class="app-bar">
+    <div class="brand">
+      <img class="brand-mark" src="icons/logo.svg" alt="" width="32" height="32">
+      <span class="brand-name">Schichtbuch</span>
+    </div>
   </header>
 
   <main id="main">
+    <h1 class="page-title" id="viewTitle">Übersicht</h1>
     <!-- Übersicht -->
     <section class="view is-active" data-view="uebersicht" aria-label="Übersicht">
       <div class="month-nav" aria-label="Monat wechseln">
@@ -43,7 +49,7 @@
 
       <div id="dashboardEmpty">
         <div class="empty-state">
-          <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+          <img class="empty-logo" src="icons/logo.svg" alt="" width="60" height="60">
           <p class="empty-title">Noch keine Schichten erfasst.</p>
           <p class="empty-text">Tippe auf +, um deine erste Schicht zu erfassen.</p>
           <button type="button" class="button button--prominent empty-action" id="emptyAddBtn">Erste Schicht erfassen</button>
@@ -62,7 +68,7 @@
     <section class="view" data-view="schichten" aria-label="Schichten">
       <div id="shiftsByMonth"></div>
       <div class="empty-state" id="shiftsEmpty">
-        <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+        <img class="empty-logo" src="icons/logo.svg" alt="" width="60" height="60">
         <p class="empty-title">Noch keine Schichten erfasst.</p>
         <button type="button" class="button button--prominent empty-action" id="shiftsEmptyAddBtn">Erste Schicht erfassen</button>
       </div>
@@ -86,7 +92,7 @@
         <ul class="row-list" id="expenseList"></ul>
       </div>
       <div class="empty-state" id="expensesEmpty">
-        <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 5.5h14v15l-2.3-1.5-2.35 1.5-2.35-1.5L9.65 20 7.3 18.5 5 20z"/><path d="M9 10h6M9 14h4"/></svg>
+        <img class="empty-logo" src="icons/logo.svg" alt="" width="60" height="60">
         <p class="empty-title">Noch keine Ausgaben in diesem Monat.</p>
         <p class="empty-text">Tippe auf +, um Weed, Koks, Zigaretten, Essen oder Sonstiges einzutragen.</p>
       </div>
@@ -104,7 +110,7 @@
 
       <div id="analyticsEmpty">
         <div class="empty-state">
-          <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 19V9M12 19V5M20 19v-7"/></svg>
+          <img class="empty-logo" src="icons/logo.svg" alt="" width="60" height="60">
           <p class="empty-title">Keine Schichten in diesem Monat.</p>
           <p class="empty-text">Wähle einen anderen Monat oder erfasse eine Schicht.</p>
         </div>
@@ -114,16 +120,16 @@
         <h2 class="section-title">Aufschlüsselung</h2>
         <div class="card breakdown-card" id="analyticsBreakdown"></div>
 
-        <h2 class="section-title">C1 · Verdienst pro Monat</h2>
+        <h2 class="section-title">Verdienst pro Monat</h2>
         <div class="card chart-card" id="chartC1"></div>
 
-        <h2 class="section-title">C2 · Grundlohn + Trinkgeld</h2>
+        <h2 class="section-title">Grundlohn &amp; Trinkgeld</h2>
         <div class="card chart-card">
           <div class="chart-legend"><span><i class="legend-swatch legend-base"></i>Grundlohn</span><span><i class="legend-swatch legend-tip"></i>Trinkgeld</span></div>
           <div id="chartC2"></div>
         </div>
 
-        <h2 class="section-title">C3 · Stunden</h2>
+        <h2 class="section-title">Stunden</h2>
         <div class="card chart-card">
           <div class="segmented" role="tablist" aria-label="Stunden-Granularität">
             <button type="button" id="hoursMonth" class="is-active" aria-selected="true">pro Monat</button>
@@ -132,7 +138,7 @@
           <div id="chartC3"></div>
         </div>
 
-        <h2 class="section-title">C4 · Trinkgeldquote</h2>
+        <h2 class="section-title">Trinkgeldquote</h2>
         <div class="card chart-card" id="chartC4"></div>
 
         <h2 class="section-title">Nach Wochentag</h2>
@@ -200,6 +206,7 @@
           <span>Alle Daten löschen</span>
         </button>
       </div>
+      <img class="footer-logo" src="icons/logo.svg" alt="" width="44" height="44">
       <p class="footer-note" id="dataPrivacyFooter">Deine Daten bleiben auf diesem Gerät.<br>Offline · kein Konto · kein Tracking</p>
       <p class="form-success" id="settingsSuccess" role="status" hidden></p>
     </section>
