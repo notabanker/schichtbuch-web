@@ -140,6 +140,15 @@ let brokeExpense = false;
 try { m.parseBackup(JSON.stringify(m.makeBackup([t2], backupSettings, [expense({amount:'0'})]))); } catch (e) { brokeExpense = true; }
 eq('A14 kaputte Ausgabe wirft', brokeExpense, true);
 
+/* Privacy-Modus (P1–P3): fmtEUR maskiert nur die Anzeige, Daten bleiben gleich. */
+eq('P1 fmtEUR normal', m.fmtEUR(1250), '12,50\u00A0€');
+m.setAmountsHidden(true);
+eq('P2 fmtEUR maskiert', m.fmtEUR(1250), '***');
+eq('P2 fmtEUR maskiert 0', m.fmtEUR(0), '***');
+eq('P2 CSV unverändert', m.csvExport([t2]).includes('128,00'), true);
+m.setAmountsHidden(false);
+eq('P3 fmtEUR wieder sichtbar', m.fmtEUR(1250), '12,50\u00A0€');
+
 console.log('---');
 console.log(`${checks-failures}/${checks} bestanden`);
 if (failures) process.exit(1);

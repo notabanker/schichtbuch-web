@@ -102,6 +102,23 @@ img { outline: 1px solid rgba(0, 0, 0, 0.08); outline-offset: -1px; }
 }
 .brand-mark { width: 32px; height: 32px; border-radius: 8px; flex-shrink: 0; }
 .brand-name { font-size: 16px; font-weight: 650; letter-spacing: -0.01em; }
+.privacy-toggle {
+  margin-left: auto;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  color: var(--secondary-label);
+  transition-property: color, background-color, transform;
+  transition-duration: 140ms;
+  transition-timing-function: ease-out;
+}
+.privacy-toggle svg { width: 22px; height: 22px; }
+.privacy-toggle.is-on { color: var(--accent); background: var(--track); }
+.privacy-toggle:active { transform: scale(0.92); }
 
 main {
   padding: 0 16px calc(var(--tabbar-h) + 88px);
@@ -443,6 +460,8 @@ main {
   font-variant-numeric: tabular-nums;
 }
 .form-row input::placeholder { color: var(--secondary-label); }
+.form-row input.switch-input { width: 24px; min-width: 24px; accent-color: var(--accent); }
+.row-hint { color: var(--secondary-label); font-size: 12px; font-weight: 500; }
 .form-row:focus-within { background: var(--track); }
 
 .details-card summary {

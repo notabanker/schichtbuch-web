@@ -23,6 +23,9 @@
     <div class="brand">
       <img class="brand-mark" src="icons/logo.svg" alt="" width="32" height="32">
       <span class="brand-name">Schichtbuch</span>
+      <button type="button" class="privacy-toggle" id="privacyToggleBtn" aria-pressed="false" aria-label="Beträge verstecken">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+      </button>
     </div>
   </header>
 
@@ -168,9 +171,13 @@
           <span>Standard-Pause (Min.)</span>
           <input id="setBreak" type="number" inputmode="numeric" min="0" step="5" value="0">
         </label>
-        <label class="form-row form-row--last" for="setLocation">
+        <label class="form-row" for="setLocation">
           <span>Standard-Ort</span>
           <input id="setLocation" type="text" placeholder="optional" autocomplete="off">
+        </label>
+        <label class="form-row form-row--last" for="setHideAmounts">
+          <span>Beträge verstecken<br><small class="row-hint">*** statt € · nur auf diesem Gerät</small></span>
+          <input id="setHideAmounts" class="switch-input" type="checkbox">
         </label>
       </div>
       <p class="form-error" id="settingsError" role="alert" hidden></p>

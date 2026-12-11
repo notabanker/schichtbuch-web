@@ -1,7 +1,7 @@
 /* Schichtbuch Web – offline nach erstem Besuch.
    Network-first: online gilt immer der aktuelle Stand, offline der Cache.
    Bei Änderungen an index/styles/app die Versionsnummer erhöhen. */
-const CACHE = 'schichtbuch-web-v5-clean-design';
+const CACHE = 'schichtbuch-web-v6-privatsphaere';
 const ASSETS = [
   './',
   './index.html',

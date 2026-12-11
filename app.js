@@ -50,7 +50,14 @@ function moneyString(cents) { return (cents / 100).toFixed(2); }
 /* Cent → Komma-String für Eingabe/CSV: 1250 → "12,50" */
 function comma2String(cents) { return moneyString(cents).replace(".", ","); }
 
+/* Privacy-Modus: Beträge als *** anzeigen (z. B. Schicht auf der Arbeit erfassen,
+   ohne dass Umstehende Trinkgeld/Verdienst sehen). Nur Anzeige, Daten unverändert.
+   Geräte-lokal (localStorage), wird nicht synchronisiert. */
+var amountsHidden = false;
+function setAmountsHidden(on) { amountsHidden = !!on; }
+
 function fmtEUR(cents) {
+  if (amountsHidden) return "***";
   if (eurFormatter) return eurFormatter.format(cents / 100);
   return comma2String(cents) + " €";
 }
@@ -539,6 +546,7 @@ function newId() {
 var SHIFTS_KEY = "schichtbuch.shifts.v1";
 var EXPENSES_KEY = "schichtbuch.expenses.v1";
 var SETTINGS_KEY = "schichtbuch.settings.v1";
+var HIDE_AMOUNTS_KEY = "schichtbuch.hideAmounts.v1";
 var VIEW_TITLES = { uebersicht: "Übersicht", schichten: "Schichten", ausgaben: "Ausgaben", analyse: "Analyse", einstellungen: "Einstellungen" };
 var REMOTE_SETTINGS_DEFAULTS = { defaultHourlyWage: null, defaultBreakMinutes: 0, defaultLocation: null, lastStart: "18:00", lastEnd: "02:00" };
 var remoteMode = false;
@@ -696,10 +704,17 @@ function saveSettings(settings) {
   localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
 }
 
+function loadAmountsHidden() {
+  try { return window.localStorage.getItem(HIDE_AMOUNTS_KEY) === "1"; } catch (e) { return false; }
+}
+function saveAmountsHidden(on) {
+  try { window.localStorage.setItem(HIDE_AMOUNTS_KEY, on ? "1" : "0"); } catch (e) { /* nur für diese Sitzung */ }
+}
+
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     parseMoneyStrict: parseMoneyStrict, moneyString: moneyString, comma2String: comma2String,
-    fmtEUR: fmtEUR, fmtHours: fmtHours, calcShift: calcShift, aggregateMonth: aggregateMonth,
+    fmtEUR: fmtEUR, setAmountsHidden: setAmountsHidden, fmtHours: fmtHours, calcShift: calcShift, aggregateMonth: aggregateMonth,
     grossMinutesBetween: grossMinutesBetween, csvExport: csvExport, makeBackup: makeBackup,
     parseBackup: parseBackup, mergeImport: mergeImport, validateRecord: validateRecord,
     localDateTime: localDateTime, lastSixMonths: lastSixMonths,
@@ -722,6 +737,7 @@ function init() {
   var shifts = loadShifts();
   var expenses = loadExpenses();
   var settings = loadSettings();
+  setAmountsHidden(loadAmountsHidden());
   var dashboardMonth = monthStart(new Date());
   var expensesMonth = monthStart(new Date());
   var analyticsMonth = monthStart(new Date());
@@ -1563,6 +1579,31 @@ function init() {
     $("setLocation").value = settings.defaultLocation || "";
   }
   renderSettingsForm();
+
+  /* Privacy-Modus: Auge in der App-Bar + Schalter in den Einstellungen (geräte-lokal). */
+  var EYE_OPEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
+  var EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.9 9.9a3 3 0 0 0 4.24 4.24"/><path d="M10.7 5.6A9.8 9.8 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17.6 17.6 0 0 1-2.85 3.65"/><path d="M6.6 6.75A13.9 13.9 0 0 0 2.5 12S6 18.5 12 18.5c1.2 0 2.3-.26 3.3-.7"/><path d="M4 4l16 16"/></svg>';
+  function syncPrivacyControls() {
+    var btn = $("privacyToggleBtn");
+    if (btn) {
+      btn.setAttribute("aria-pressed", amountsHidden ? "true" : "false");
+      btn.setAttribute("aria-label", amountsHidden ? "Beträge anzeigen" : "Beträge verstecken");
+      btn.innerHTML = amountsHidden ? EYE_OFF : EYE_OPEN;
+      btn.classList.toggle("is-on", amountsHidden);
+    }
+    var chk = $("setHideAmounts");
+    if (chk) chk.checked = amountsHidden;
+  }
+  function applyAmountsHidden(on) {
+    setAmountsHidden(on);
+    saveAmountsHidden(on);
+    syncPrivacyControls();
+    render();
+    if (typeof updatePreview === "function") updatePreview();
+  }
+  $("privacyToggleBtn").addEventListener("click", function () { applyAmountsHidden(!amountsHidden); });
+  $("setHideAmounts").addEventListener("change", function () { applyAmountsHidden($("setHideAmounts").checked); });
+  syncPrivacyControls();
 
   $("saveSettingsBtn").addEventListener("click", function () {
     var wage = parseMoneyStrict($("setWage").value);
