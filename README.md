@@ -46,8 +46,13 @@ Anpassung erforderlich.
 ## Umfang V2
 
 **Übersicht** – Monat blättern; Gesamtverdienst, Trinkgeld, Stunden,
-Schichten mit Δ zum Vormonat; effektiver Stundenlohn inkl. Trinkgeld;
-Ø-Werte; Trinkgeldquote; Arbeitstage; sechs Monate + letzte Schichten.
+Schichten, Ausgaben, Übrig (Hero) mit Vormonats-Vergleichen;
+**Prognose nächster Monat** (Verdienst + Übrig, Trend + Monatsbasis über bis
+zu 24 abgeschlossene Monate, Spanne ±RMSE, Ausgaben-Ø 3 Monate,
+bereits eingetragene Schichten zählen fest) als Karte + goldene
+Prognose-Zeile im Verlauf-Chart („Verlauf & Prognose“);
+effektiver Stundenlohn inkl. Trinkgeld; Ø-Werte; Trinkgeldquote;
+Arbeitstage; letzte Schichten.
 
 **Analyse – eigene Monatsseite** – Monat `‹ ›` + Heute; Aufschlüsselung
 Gesamtverdienst, Grundlohn, Trinkgeld bar/Karte/gesamt, Schichten,
@@ -98,7 +103,7 @@ Safari-Browser-Freigabe.
 | Datei | Zweck |
 |---|---|
 | `index.html`, `styles.css`, `app.js` | App + Analytics |
-| `sw.js` | Network-first + Offline-Cache, API niemals cachen, Cache `schichtbuch-web-v7-schicht-link` |
+| `sw.js` | Network-first + Offline-Cache, API niemals cachen, Cache `schichtbuch-web-v8-prognose` |
 | `manifest.webmanifest`, `icons/` | Installation + Icons |
 | `tests.js` | Node-Regressionstests |
 | `docs/V2-PLAN.md` | V2-Plan / Nicht-Ziele |

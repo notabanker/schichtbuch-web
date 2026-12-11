@@ -237,6 +237,91 @@ function monthlySeries(shifts, endingYear, endingMonthIndex, count) {
   return out;
 }
 
+/* Prognose nächster Monat (Trend + Monatsbasis, klein und erklärbar):
+   - Training: bis zu 24 abgeschlossene Monate ab der ersten aktiven Schicht;
+     der laufende Monat zählt nicht mit (unvollständig).
+   - Linearer Trend (Regression) + saisonaler Zuschlag je Kalendermonat,
+     geschrumpft mit k/(k+1), damit Einzelmonate nicht übersteuern.
+   - Band: ± RMSE der Trainingsresiduen (bei <4 Monaten: ±25% des Modells).
+   - Bereits eingetragene Schichten im Zielmonat zählen fest; der Modellteil
+     deckt nur die noch nicht abgedeckten Tage ab (keine Doppelzählung).
+   - Übrig = Verdienst-Prognose − Ø Ausgaben der letzten 3 Trainingsmonate.
+   Gibt null zurück, wenn es noch keine aktive Schicht-Historie gibt. */
+function forecastNextMonth(shifts, expenses, baseYear, baseMonthIndex, now) {
+  var nowDate = now || new Date();
+  function ym(idx) { return { year: Math.floor(idx / 12), month: ((idx % 12) + 12) % 12 }; }
+  var baseIdx = baseYear * 12 + baseMonthIndex;
+  var currentIdx = nowDate.getFullYear() * 12 + nowDate.getMonth();
+  var trainingEndIdx = baseIdx >= currentIdx ? currentIdx - 1 : baseIdx;
+  var targetIdx = baseIdx + 1;
+  var firstIdx = -1, back, cand;
+  for (back = 0; back < 36; back++) {
+    cand = ym(trainingEndIdx - back);
+    if (breakdownMonth(shifts, cand.year, cand.month).count > 0) firstIdx = trainingEndIdx - back;
+  }
+  if (firstIdx === -1) return null;
+  var windowStartIdx = Math.max(firstIdx, trainingEndIdx - 23);
+  var ys = [], calMonths = [], activeMonths = 0, idx;
+  for (idx = windowStartIdx; idx <= trainingEndIdx; idx++) {
+    var m = ym(idx);
+    var bm = breakdownMonth(shifts, m.year, m.month);
+    ys.push(bm.totalCents);
+    calMonths.push(m.month);
+    if (bm.count > 0) activeMonths += 1;
+  }
+  var n = ys.length;
+  var meanY = ys.reduce(function (a, b) { return a + b; }, 0) / n;
+  var slope = 0, intercept = meanY;
+  if (n >= 3) {
+    var meanX = (n - 1) / 2, sxy = 0, sxx = 0;
+    for (var i = 0; i < n; i++) { sxy += (i - meanX) * (ys[i] - meanY); sxx += (i - meanX) * (i - meanX); }
+    slope = sxx > 0 ? sxy / sxx : 0;
+    intercept = meanY - slope * meanX;
+  }
+  var seasonalSum = [0,0,0,0,0,0,0,0,0,0,0,0], seasonalCount = [0,0,0,0,0,0,0,0,0,0,0,0];
+  for (var j = 0; j < n; j++) {
+    seasonalSum[calMonths[j]] += ys[j] - (intercept + slope * j);
+    seasonalCount[calMonths[j]] += 1;
+  }
+  var seasonal = seasonalSum.map(function (sum, monthIndex) {
+    var k = seasonalCount[monthIndex];
+    return k > 0 ? (sum / k) * (k / (k + 1)) : 0;
+  });
+  var sq = 0;
+  for (var r = 0; r < n; r++) {
+    var fit = intercept + slope * r + seasonal[calMonths[r]];
+    sq += Math.pow(ys[r] - fit, 2);
+  }
+  var rmse = n > 0 ? Math.sqrt(sq / n) : 0;
+  var targetYM = ym(targetIdx);
+  var targetX = targetIdx - windowStartIdx;
+  var modelForecast = Math.max(0, intercept + slope * targetX + seasonal[targetYM.month]);
+  var knownShifts = shiftsInMonth(shifts, targetYM.year, targetYM.month);
+  var knownCents = knownShifts.reduce(function (sum, shift) { return sum + calcShift(shift).totalCents; }, 0);
+  var coveredDays = {};
+  knownShifts.forEach(function (shift) { coveredDays[dateInputValue(new Date(shift.start))] = true; });
+  var daysInMonth = new Date(targetYM.year, targetYM.month + 1, 0).getDate();
+  var coveredFrac = Math.min(1, Object.keys(coveredDays).length / daysInMonth);
+  var earnings = knownCents + modelForecast * (1 - coveredFrac);
+  var band = n >= 4 ? rmse * (1 - coveredFrac) : Math.abs(modelForecast) * 0.25 * (1 - coveredFrac);
+  var expenseSum = 0;
+  for (var e = 2; e >= 0; e--) {
+    var em = ym(trainingEndIdx - e);
+    expenseSum += expenseTotals(expenses, em.year, em.month).totalCents;
+  }
+  var expensesAvg = expenseSum / 3;
+  return {
+    targetYear: targetYM.year, targetMonthIndex: targetYM.month,
+    targetKey: monthShiftKey(targetYM.year, targetYM.month),
+    earningsCents: Math.round(earnings),
+    earningsBandCents: Math.round(band),
+    expensesAvgCents: Math.round(expensesAvg),
+    remainingCents: Math.round(earnings - expensesAvg),
+    knownShiftCents: knownCents, knownShiftCount: knownShifts.length,
+    trainingMonths: n, activeMonths: activeMonths
+  };
+}
+
 function mondayStart(date) {
   var day = new Date(date.getFullYear(), date.getMonth(), date.getDate());
   var daysSinceMonday = (day.getDay() + 6) % 7;
@@ -722,7 +807,7 @@ if (typeof module !== "undefined" && module.exports) {
     grossMinutesBetween: grossMinutesBetween, csvExport: csvExport, makeBackup: makeBackup,
     parseBackup: parseBackup, mergeImport: mergeImport, validateRecord: validateRecord,
     localDateTime: localDateTime, lastSixMonths: lastSixMonths,
-    breakdownMonth: breakdownMonth, compareValues: compareValues, monthlySeries: monthlySeries,
+    breakdownMonth: breakdownMonth, compareValues: compareValues, monthlySeries: monthlySeries, forecastNextMonth: forecastNextMonth,
     weeksInMonth: weeksInMonth, weekdayBreakdown: weekdayBreakdown, locationBreakdown: locationBreakdown,
     dailyTotals: dailyTotals, highlights: highlights, csvExportMonth: csvExportMonth,
     shiftsInMonth: shiftsInMonth, monthFromKey: monthFromKey,
@@ -1054,6 +1139,29 @@ function init() {
     renderAnalyticsMonthShifts(monthDate);
   }
 
+  function renderForecastCard(forecast) {
+    var card = $("forecastCard");
+    if (!card) return;
+    if (!forecast) { card.hidden = true; card.innerHTML = ""; return; }
+    card.hidden = false;
+    var meta = ["Trend aus " + forecast.trainingMonths + (forecast.trainingMonths === 1 ? " Monat" : " Monaten")];
+    if (forecast.knownShiftCount > 0) {
+      meta.push("inkl. " + forecast.knownShiftCount + (forecast.knownShiftCount === 1 ? " eingetragener Schicht" : " eingetragener Schichten") +
+        " (+" + fmtEUR(forecast.knownShiftCents) + " fest)");
+    }
+    meta.push("Ausgaben Ø (3 Mon.) " + fmtEUR(forecast.expensesAvgCents));
+    card.innerHTML =
+      '<div class="forecast-head"><h3 class="forecast-title">Prognose ' +
+      escapeHtml(monthLabel(forecast.targetKey)) + '</h3><span class="forecast-badge">Schätzung</span></div>' +
+      '<div class="forecast-grid">' +
+        '<div><p class="forecast-label">Verdienst</p><p class="forecast-value">≈ ' + escapeHtml(fmtEUR(forecast.earningsCents)) + '</p>' +
+        '<p class="forecast-band">Spanne ± ' + escapeHtml(fmtEUR(forecast.earningsBandCents)) + "</p></div>" +
+        '<div><p class="forecast-label">Übrig</p><p class="forecast-value">≈ ' + escapeHtml(fmtEUR(forecast.remainingCents)) + "</p>" +
+        '<p class="forecast-band">nach Ø Ausgaben</p></div>' +
+      "</div>" +
+      '<p class="forecast-meta">' + escapeHtml(meta.join(" · ")) + "</p>";
+  }
+
   function renderDashboard() {
     var monthDate = dashboardMonth;
     var year = monthDate.getFullYear(), monthIndex = monthDate.getMonth();
@@ -1078,6 +1186,8 @@ function init() {
     ].join("");
     document.getElementById("dashboardEmpty").hidden = anyData;
     document.getElementById("dashboardMonthSection").hidden = !anyData;
+    var forecast = forecastNextMonth(shifts, expenses, year, monthIndex, new Date());
+    renderForecastCard(forecast);
 
     var insights = [
       insightRow("Effektiver Stundenlohn inkl. Trinkgeld",
@@ -1095,7 +1205,8 @@ function init() {
     document.getElementById("monthInsights").innerHTML = insights.join("");
 
     var series = monthlySeries(shifts, year, monthIndex, 6);
-    var max = Math.max.apply(null, series.map(function (p) { return p.totalCents; }).concat([1]));
+    var max = Math.max.apply(null, series.map(function (p) { return p.totalCents; })
+      .concat([(forecast ? forecast.earningsCents : 0), 1]));
     var currentKey = monthShiftKey(year, monthIndex);
     document.getElementById("monthBars").innerHTML = series.map(function (point) {
       var pct = point.totalCents > 0 ? Math.max(2, Math.round(point.totalCents / max * 100)) : 0;
@@ -1105,7 +1216,12 @@ function init() {
         '<span class="hbar-label">' + escapeHtml(label) + '</span>' +
         '<span class="hbar-track"><span class="hbar-fill" style="width:' + pct + '%"></span></span>' +
         '<span class="hbar-value">' + escapeHtml(fmtEUR(point.totalCents)) + '</span></button>';
-    }).join("");
+    }).join("") + (forecast ?
+      '<div class="hbar-row hbar-row--forecast"><span class="hbar-label">' +
+      escapeHtml(monthShortLabel(forecast.targetYear, forecast.targetMonthIndex)) + '</span>' +
+      '<span class="hbar-track hbar-track--forecast"><span class="hbar-fill hbar-fill--forecast" style="width:' +
+      (forecast.earningsCents > 0 ? Math.max(2, Math.round(forecast.earningsCents / max * 100)) : 0) + '%"></span></span>' +
+      '<span class="hbar-value">≈ ' + escapeHtml(fmtEUR(forecast.earningsCents)) + "</span></div>" : "");
     document.getElementById("monthBars").setAttribute("aria-label",
       "Gesamtverdienst letzte 6 Monate. Tippen öffnet die Analyse. " + series.map(function (p) {
         return monthShortLabel(p.year, p.monthIndex) + " " + fmtEUR(p.totalCents);

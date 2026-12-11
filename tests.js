@@ -157,6 +157,35 @@ const linkedBackup = m.makeBackup([], backupSettings, [expense({shiftId:'shift-9
 eq('L2 Roundtrip SchichtId', m.parseBackup(JSON.stringify(linkedBackup)).expenses[0].shiftId, 'shift-9');
 eq('L2 Ausgabe ohne SchichtId wird null', m.parseBackup(JSON.stringify(m.makeBackup([], backupSettings, [expense()]))).expenses[0].shiftId, null);
 
+
+/* Prognose nächster Monat (F1–F6): Trend + Monatsbasis, Band, Zukunftsschichten */
+function wageShift(id, dateStr, tipEuro) {
+  return shift({ id: id, start: m.localDateTime(dateStr, '18:00', 0).toISOString(),
+    end: m.localDateTime(dateStr, '20:00', 0).toISOString(), breakMinutes: 0,
+    hourlyWage: '0.00', tipCash: tipEuro + '.00', tipCard: '0.00' });
+}
+const fcNow = new Date(2026, 4, 15);
+const constShifts = [wageShift('f1','2026-01-10',100), wageShift('f2','2026-02-10',100),
+  wageShift('f3','2026-03-10',100), wageShift('f4','2026-04-10',100)];
+const fc0 = m.forecastNextMonth(constShifts, [], 2026, 3, fcNow);
+eq('F1 konstant Verdienst', fc0.earningsCents, 10000);
+eq('F1 konstant Band 0', fc0.earningsBandCents, 0);
+eq('F1 Zielmonat Mai', fc0.targetKey, '2026-05');
+const trendShifts = [wageShift('t1','2026-01-10',100), wageShift('t2','2026-02-10',110),
+  wageShift('t3','2026-03-10',120), wageShift('t4','2026-04-10',130)];
+eq('F2 Trend +10/Monat → 140', m.forecastNextMonth(trendShifts, [], 2026, 3, fcNow).earningsCents, 14000);
+const fcExp = [expense({id:'fx1', date:'2026-02-05', amount:'10.00'}),
+  expense({id:'fx2', date:'2026-03-05', amount:'20.00'}), expense({id:'fx3', date:'2026-04-05', amount:'30.00'})];
+eq('F3 Übrig = 140 − Ø20', m.forecastNextMonth(trendShifts, fcExp, 2026, 3, fcNow).remainingCents, 12000);
+const fcFuture = m.forecastNextMonth(trendShifts.concat([wageShift('f9','2026-05-10',50)]), [], 2026, 3, fcNow);
+eq('F4 Zukunftsschicht fest drin', fcFuture.earningsCents, 18548);
+eq('F4 knownShiftCount', fcFuture.knownShiftCount, 1);
+eq('F5 laufender Monat außen vor → Juni 150', m.forecastNextMonth(trendShifts, [], 2026, 4, fcNow).earningsCents, 15000);
+const volatileShifts = [wageShift('v1','2026-01-10',100), wageShift('v2','2026-02-10',200),
+  wageShift('v3','2026-03-10',100), wageShift('v4','2026-04-10',200)];
+ok('F6 volatiles Band > 0', m.forecastNextMonth(volatileShifts, [], 2026, 3, fcNow).earningsBandCents > 0);
+eq('F6 keine Historie → null', m.forecastNextMonth([], [], 2026, 3, fcNow), null);
+
 console.log('---');
 console.log(`${checks-failures}/${checks} bestanden`);
 if (failures) process.exit(1);

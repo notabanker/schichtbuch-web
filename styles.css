@@ -405,6 +405,28 @@ main {
 .mini-track span { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--brand); opacity: 0.65; }
 
 .insights-card, .breakdown-card, .chart-card { margin-top: 0; }
+
+/* Prognose-Karte (nächster Monat) */
+.forecast-card { padding: 16px; margin-bottom: 12px; }
+.forecast-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.forecast-title { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+.forecast-badge {
+  font-size: 11px; font-weight: 700; color: var(--gold);
+  background: rgba(217, 164, 65, 0.18);
+  padding: 3px 9px; border-radius: 999px; white-space: nowrap;
+}
+.forecast-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+.forecast-label { font-size: 13px; font-weight: 550; color: var(--secondary-label); }
+.forecast-value { font-size: 24px; font-weight: 750; letter-spacing: -0.01em; margin-top: 2px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.forecast-band { font-size: 12px; color: var(--secondary-label); margin-top: 2px; font-variant-numeric: tabular-nums; }
+.forecast-meta {
+  font-size: 12.5px; color: var(--secondary-label);
+  border-top: 0.5px solid var(--separator); padding-top: 10px; margin-top: 12px;
+  font-variant-numeric: tabular-nums; text-wrap: pretty;
+}
+.hbar-row--forecast .hbar-label { color: var(--gold); font-weight: 700; }
+.hbar-track--forecast { background: repeating-linear-gradient(45deg, var(--track) 0 5px, transparent 5px 10px); }
+.hbar-fill--forecast { background: var(--gold-fill); opacity: 1; border-radius: 999px; }
 .insight-row {
   display: flex;
   align-items: baseline;
