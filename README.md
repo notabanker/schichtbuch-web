@@ -36,10 +36,11 @@ HTTPS/installierbare PWA, Migration und Sicherheit:
 
 Die App erkennt `/api/health`. Servermodus speichert in **PostgreSQL**;
 `localStorage` ist nicht die maßgebliche Datenbank. Änderungen werden pro
-Schicht synchronisiert; gemeinsame Einstellungen; alle 5 Sekunden Refresh,
-wenn kein Sheet offen ist. **HTTP kann die App im LAN anzeigen; iOS-
-Installation/offline + Service Worker brauchen HTTPS.** Für Zugriff außerhalb
-des privaten Netzes HTTPS + Auth + CORS-Anpassung erforderlich.
+Schicht/Ausgabe synchronisiert; gemeinsame Einstellungen; alle 5 Sekunden
+Refresh für Schichten und Ausgaben, wenn kein Sheet offen ist. **HTTP kann die
+App im LAN anzeigen; iOS-Installation/offline + Service Worker brauchen
+HTTPS.** Für Zugriff außerhalb des privaten Netzes HTTPS + Token + CORS-
+Anpassung erforderlich.
 
 ## Umfang V2
 
@@ -59,9 +60,15 @@ Trinkgeld **gesamt** oder **bar/Karte getrennt**, optional
 Stundenlohn/Ort/Notiz, Live-Vorschau; Bearbeiten/Löschen; Liste nach Monat.
 Schnappschuss: eigener Stundenlohn → sonst Standard → sonst `nil`.
 
+**Ausgaben** – eigene Monatsseite für direkte Ausgaben:
+**Weed, Koks, Zigaretten, Essen, Sonstiges**; Datum, Betrag, Notiz;
+Monatssumme, Summe je Kategorie, Verdienst und Übrig; Bearbeiten/Löschen;
+Monat als CSV. Das Dashboard zeigt zusätzlich **Ausgaben** und **Übrig**.
+
 **Einstellungen** – Standard-Stundenlohn/-Pause/-Ort; CSV-Export;
-JSON-Backup; Import Zusammenführen nach `id`/`updatedAt`, alles-oder-nichts
-für kaputte/fehlerhafte Backups; alle Daten löschen.
+JSON-Backup (Schichten **und** Ausgaben); Import Zusammenführen nach
+`id`/`updatedAt`, alles-oder-nichts für kaputte/fehlerhafte Backups; alle
+Daten löschen.
 
 **CSV** – `;`, Komma, UTF-8-BOM, RFC-4180. **JSON** kompatibel zum nativen
 Schichtbuch (`formatVersion:1`, Decimal als String, ISO-8601).
@@ -86,7 +93,7 @@ Safari-Browser-Freigabe.
 | Datei | Zweck |
 |---|---|
 | `index.html`, `styles.css`, `app.js` | App + Analytics |
-| `sw.js` | Network-first + Offline-Cache, API niemals cachen, Cache `schichtbuch-web-v3-postgresql` |
+| `sw.js` | Network-first + Offline-Cache, API niemals cachen, Cache `schichtbuch-web-v4-ausgaben` |
 | `manifest.webmanifest`, `icons/` | Installation + Icons |
 | `tests.js` | Node-Regressionstests |
 | `docs/V2-PLAN.md` | V2-Plan / Nicht-Ziele |

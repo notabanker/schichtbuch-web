@@ -338,6 +338,78 @@ function csvExportMonth(shifts, year, monthIndex) {
   return csvExport(shiftsInMonth(shifts, year, monthIndex));
 }
 
+/* ---------- Ausgaben (reine Logik) ---------- */
+var EXPENSE_CATEGORIES = [
+  { key: "weed", label: "Weed" },
+  { key: "koks", label: "Koks" },
+  { key: "zigaretten", label: "Zigaretten" },
+  { key: "essen", label: "Essen" },
+  { key: "sonstiges", label: "Sonstiges" }
+];
+var EXPENSE_CATEGORY_KEYS = EXPENSE_CATEGORIES.map(function (cat) { return cat.key; });
+
+function expenseCategoryLabel(key) {
+  for (var i = 0; i < EXPENSE_CATEGORIES.length; i++) {
+    if (EXPENSE_CATEGORIES[i].key === key) return EXPENSE_CATEGORIES[i].label;
+  }
+  return "Sonstiges";
+}
+
+function validateExpense(expense) {
+  if (!expense || typeof expense !== "object") return "Die Ausgabe fehlt.";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(expense.date || "")) return "Das Datum ist ungültig.";
+  var parsed = new Date(expense.date + "T12:00:00");
+  if (isNaN(parsed.getTime()) || dateInputValue(parsed) !== expense.date) return "Das Datum ist ungültig.";
+  if (EXPENSE_CATEGORY_KEYS.indexOf(expense.category) === -1) return "Unbekannte Kategorie.";
+  var amount = parseMoneyStrict(expense.amount);
+  if (amount.invalid || amount.cents === null) return "Bitte einen gültigen Betrag eingeben.";
+  if (amount.cents <= 0) return "Der Betrag muss größer als 0 sein.";
+  return null;
+}
+
+function expenseMonthKey(dateString) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(dateString || "") ? dateString.slice(0, 7) : "";
+}
+
+function expensesInMonth(expenses, year, monthIndex) {
+  var key = year + "-" + pad2(monthIndex + 1);
+  return expenses.filter(function (expense) { return expenseMonthKey(expense.date) === key; })
+    .sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
+}
+
+function expenseTotals(expenses, year, monthIndex) {
+  var rows = expensesInMonth(expenses, year, monthIndex);
+  var byCategory = EXPENSE_CATEGORIES.map(function (cat) {
+    return { key: cat.key, label: cat.label, cents: 0, count: 0 };
+  });
+  var byKey = {};
+  byCategory.forEach(function (row) { byKey[row.key] = row; });
+  var totalCents = 0;
+  var count = 0;
+  rows.forEach(function (expense) {
+    var row = byKey[expense.category];
+    if (!row) return;
+    var cents = centsOf(expense.amount);
+    totalCents += cents;
+    row.cents += cents;
+    row.count += 1;
+    count += 1;
+  });
+  return { totalCents: totalCents, count: count, byCategory: byCategory };
+}
+
+function csvExpenses(expenses) {
+  var rows = expenses.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+  var lines = [["Datum", "Kategorie", "Betrag", "Notiz"]];
+  rows.forEach(function (expense) {
+    var displayDate = fmtDateDE(localDateTime(expense.date, "12:00", 0));
+    lines.push([displayDate, expenseCategoryLabel(expense.category), comma2String(centsOf(expense.amount)), expense.note || ""]);
+  });
+  return "\uFEFF" + lines.map(function (fields) {
+    return fields.map(csvEscape).join(";");
+  }).join("\n") + "\n";
+}
+
 function validateRecord(shift) {
   var start = new Date(shift.start);
   var end = new Date(shift.end);
@@ -393,8 +465,11 @@ function csvExport(shifts) {
   return "\uFEFF" + lines.join("\n") + "\n";
 }
 
-function makeBackup(shifts, settings) {
+function makeBackup(shifts, settings, expenses) {
   var sorted = shifts.slice().sort(function (a, b) { return new Date(a.start) - new Date(b.start); });
+  var sortedExpenses = (expenses || []).slice().sort(function (a, b) {
+    return a.date < b.date ? -1 : a.date > b.date ? 1 : 0;
+  });
   return {
     formatVersion: 1,
     app: "Schichtbuch",
@@ -406,7 +481,8 @@ function makeBackup(shifts, settings) {
       lastStartMinutes: timeToMinutes(settings.lastStart),
       lastEndMinutes: timeToMinutes(settings.lastEnd)
     },
-    shifts: sorted
+    shifts: sorted,
+    expenses: sortedExpenses
   };
 }
 
@@ -422,6 +498,13 @@ function parseBackup(text) {
     var error = validateRecord(shift);
     if (error) throw new Error("Schicht " + (index + 1) + " ist ungültig: " + error + " Nichts wurde importiert.");
     if (!shift.id) shift.id = newId();
+  });
+  if (data.expenses === undefined) data.expenses = [];
+  if (!Array.isArray(data.expenses)) throw new Error("Im Backup sind die Ausgaben ungültig.");
+  data.expenses.forEach(function (expense, index) {
+    var error = validateExpense(expense);
+    if (error) throw new Error("Ausgabe " + (index + 1) + " ist ungültig: " + error + " Nichts wurde importiert.");
+    if (!expense.id) expense.id = newId();
   });
   return data;
 }
@@ -454,11 +537,13 @@ function newId() {
 /* ================= UI (nur im Browser) ================= */
 
 var SHIFTS_KEY = "schichtbuch.shifts.v1";
+var EXPENSES_KEY = "schichtbuch.expenses.v1";
 var SETTINGS_KEY = "schichtbuch.settings.v1";
-var VIEW_TITLES = { uebersicht: "Übersicht", schichten: "Schichten", analyse: "Analyse", einstellungen: "Einstellungen" };
+var VIEW_TITLES = { uebersicht: "Übersicht", schichten: "Schichten", ausgaben: "Ausgaben", analyse: "Analyse", einstellungen: "Einstellungen" };
 var REMOTE_SETTINGS_DEFAULTS = { defaultHourlyWage: null, defaultBreakMinutes: 0, defaultLocation: null, lastStart: "18:00", lastEnd: "02:00" };
 var remoteMode = false;
 var remoteShiftsSnapshot = [];
+var remoteExpensesSnapshot = [];
 var remoteSaveChain = Promise.resolve();
 var remoteSyncPending = 0;
 var remoteRender = null;
@@ -534,6 +619,46 @@ function persistRemoteShifts(value) {
 function cloneValue(value) { return JSON.parse(JSON.stringify(value)); }
 function shiftsEqual(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
 
+async function persistRemoteExpensesNow(value) {
+  var previousById = {}, nextById = {};
+  remoteExpensesSnapshot.forEach(function (expense) { previousById[expense.id] = expense; });
+  value.forEach(function (expense) { nextById[expense.id] = expense; });
+
+  var removed = remoteExpensesSnapshot.filter(function (expense) { return !nextById[expense.id]; });
+  var changed = value.filter(function (expense) {
+    return !previousById[expense.id] || !shiftsEqual(previousById[expense.id], expense);
+  });
+  var operations = removed.map(function (expense) { return remoteRequest("DELETE", "api/expenses/" + expense.id); });
+  changed.forEach(function (expense) { operations.push(remoteRequest("PUT", "api/expenses/" + expense.id, cloneValue(expense))); });
+  await Promise.all(operations);
+  remoteExpensesSnapshot = cloneValue(value);
+}
+
+function persistRemoteExpenses(value) {
+  var snapshot = cloneValue(value);
+  remoteSyncPending += 1;
+  remoteSaveChain = remoteSaveChain
+    .then(function () { return persistRemoteExpensesNow(snapshot); })
+    .catch(remoteReport)
+    .finally(function () {
+      remoteSyncPending -= 1;
+      if (remoteRender) remoteRender();
+    });
+  return remoteSaveChain;
+}
+
+function loadExpenses() {
+  try {
+    var raw = localStorage.getItem(EXPENSES_KEY);
+    var data = raw ? JSON.parse(raw) : [];
+    return Array.isArray(data) ? data : [];
+  } catch (e) { return []; }
+}
+function saveExpenses(expenses) {
+  if (remoteMode) { persistRemoteExpenses(expenses); return; }
+  localStorage.setItem(EXPENSES_KEY, JSON.stringify(expenses));
+}
+
 function loadShifts() {
   try {
     var raw = localStorage.getItem(SHIFTS_KEY);
@@ -581,7 +706,10 @@ if (typeof module !== "undefined" && module.exports) {
     breakdownMonth: breakdownMonth, compareValues: compareValues, monthlySeries: monthlySeries,
     weeksInMonth: weeksInMonth, weekdayBreakdown: weekdayBreakdown, locationBreakdown: locationBreakdown,
     dailyTotals: dailyTotals, highlights: highlights, csvExportMonth: csvExportMonth,
-    shiftsInMonth: shiftsInMonth, monthFromKey: monthFromKey
+    shiftsInMonth: shiftsInMonth, monthFromKey: monthFromKey,
+    validateExpense: validateExpense, expenseTotals: expenseTotals, expensesInMonth: expensesInMonth,
+    csvExpenses: csvExpenses, expenseCategoryLabel: expenseCategoryLabel,
+    expenseMonthKey: expenseMonthKey, EXPENSE_CATEGORIES: EXPENSE_CATEGORIES
   };
 }
 
@@ -592,11 +720,16 @@ if (typeof document !== "undefined") {
 function init() {
   consumeTokenFromLocation();
   var shifts = loadShifts();
+  var expenses = loadExpenses();
   var settings = loadSettings();
   var dashboardMonth = monthStart(new Date());
+  var expensesMonth = monthStart(new Date());
   var analyticsMonth = monthStart(new Date());
+  var currentView = "uebersicht";
   var editingId = null;
   var deleteArmed = false;
+  var editingExpenseId = null;
+  var deleteExpenseArmed = false;
   var deleteAllArmed = false;
   var deferredInstallPrompt = null;
 
@@ -624,6 +757,18 @@ function init() {
       '<span class="shift-row-sub">' + escapeHtml(sub) + '</span></span>' +
       '<span class="shift-row-side"><span class="shift-row-total">' + fmtEUR(calc.totalCents) + "</span><br>" +
       '<span class="shift-row-tip">' + fmtEUR(calc.tipCents) + " TG</span></span></button></li>";
+  }
+
+  function expenseRowHtml(expense) {
+    var label = expenseCategoryLabel(expense.category);
+    var amount = centsOf(expense.amount);
+    var date = new Date(expense.date + "T12:00:00");
+    var aria = label + " " + fmtEUR(amount) + " am " + fmtDateDE(date) + (expense.note ? ", " + expense.note : "");
+    return '<li><button type="button" class="shift-row" data-expense-id="' + escapeHtml(expense.id) +
+      '" aria-label="' + escapeHtml(aria) + '">' +
+      '<span class="shift-row-main"><span class="shift-row-date">' + escapeHtml(label) + " · " + escapeHtml(fmtDateShortDE(date)) + "</span><br>" +
+      '<span class="shift-row-sub">' + escapeHtml(expense.note || "ohne Notiz") + '</span></span>' +
+      '<span class="shift-row-side"><span class="shift-row-total">' + fmtEUR(amount) + "</span></span></button></li>";
   }
 
   function fmtDecimal1(value) {
@@ -873,16 +1018,23 @@ function init() {
     var month = breakdownMonth(shifts, year, monthIndex);
     var previousDate = addMonths(monthDate, -1);
     var previous = breakdownMonth(shifts, previousDate.getFullYear(), previousDate.getMonth());
+    var monthExpenses = expenseTotals(expenses, year, monthIndex);
+    var previousExpenses = expenseTotals(expenses, previousDate.getFullYear(), previousDate.getMonth());
+    var monthRemaining = month.totalCents - monthExpenses.totalCents;
+    var previousRemaining = previous.totalCents - previousExpenses.totalCents;
     var shiftsAnywhere = shifts.length > 0;
+    var anyData = shiftsAnywhere || expenses.length > 0;
     document.getElementById("dashboardMonthTitle").textContent = monthLabel(monthKeyOf(monthDate));
     document.getElementById("kpiGrid").innerHTML = [
       kpiTile("Gesamtverdienst", fmtEUR(month.totalCents), month.totalCents, previous.totalCents, fmtEUR),
       kpiTile("Trinkgeld", fmtEUR(month.tipCents), month.tipCents, previous.tipCents, fmtEUR),
       kpiTile("Stunden", fmtHours(month.netMinutes), month.netMinutes, previous.netMinutes, fmtHours),
-      kpiTile("Schichten", String(month.count), month.count, previous.count, function (v) { return String(Math.round(v)); })
+      kpiTile("Schichten", String(month.count), month.count, previous.count, function (v) { return String(Math.round(v)); }),
+      kpiTile("Ausgaben", fmtEUR(monthExpenses.totalCents), monthExpenses.totalCents, previousExpenses.totalCents, fmtEUR),
+      kpiTile("Übrig", fmtEUR(monthRemaining), monthRemaining, previousRemaining, fmtEUR)
     ].join("");
-    document.getElementById("dashboardEmpty").hidden = shiftsAnywhere;
-    document.getElementById("dashboardMonthSection").hidden = !shiftsAnywhere;
+    document.getElementById("dashboardEmpty").hidden = anyData;
+    document.getElementById("dashboardMonthSection").hidden = !anyData;
 
     var insights = [
       insightRow("Effektiver Stundenlohn inkl. Trinkgeld",
@@ -936,6 +1088,38 @@ function init() {
     document.getElementById("shiftsEmpty").hidden = shifts.length > 0;
   }
 
+  function renderExpenses() {
+    var monthDate = expensesMonth;
+    var year = monthDate.getFullYear(), monthIndex = monthDate.getMonth();
+    var totals = expenseTotals(expenses, year, monthIndex);
+    var previousDate = addMonths(monthDate, -1);
+    var previous = expenseTotals(expenses, previousDate.getFullYear(), previousDate.getMonth());
+    var income = breakdownMonth(shifts, year, monthIndex).totalCents;
+    var remaining = income - totals.totalCents;
+    document.getElementById("expensesMonthTitle").textContent = monthLabel(monthKeyOf(monthDate));
+    document.getElementById("expenseKpis").innerHTML = [
+      kpiTile("Ausgaben", fmtEUR(totals.totalCents), totals.totalCents, previous.totalCents, fmtEUR),
+      kpiTile("Verdienst", fmtEUR(income), income, breakdownMonth(shifts, previousDate.getFullYear(), previousDate.getMonth()).totalCents, fmtEUR),
+      kpiTile("Übrig", fmtEUR(remaining), remaining, previous.totalCents === null ? null : income - previous.totalCents, fmtEUR),
+      kpiTile("Einträge", String(totals.count), totals.count, previous.count, function (v) { return String(Math.round(v)); })
+    ].join("");
+
+    var max = Math.max.apply(null, totals.byCategory.map(function (row) { return row.cents; }).concat([1]));
+    document.getElementById("expenseBreakdown").innerHTML = totals.byCategory.map(function (row) {
+      var pct = row.cents > 0 ? Math.max(2, Math.round(row.cents / max * 100)) : 0;
+      return '<div class="data-block"><div class="data-row"><strong>' + escapeHtml(row.label) + '</strong>' +
+        '<strong class="data-value">' + escapeHtml(fmtEUR(row.cents)) + '</strong></div>' +
+        '<div class="mini-track"><span style="width:' + pct + '%"></span></div>' +
+        '<p class="data-sub">' + row.count + (row.count === 1 ? " Eintrag" : " Einträge") + '</p></div>';
+    }).join("");
+
+    var rows = expensesInMonth(expenses, year, monthIndex);
+    document.getElementById("expenseList").innerHTML = rows.map(expenseRowHtml).join("");
+    document.getElementById("expenseListCard").hidden = rows.length === 0;
+    document.getElementById("expensesEmpty").hidden = rows.length > 0;
+    document.getElementById("exportExpensesCsvBtn").disabled = rows.length === 0;
+  }
+
   function render(granularity) {
     var privacyFooter = $("dataPrivacyFooter");
     if (privacyFooter) {
@@ -945,11 +1129,13 @@ function init() {
     }
     renderDashboard();
     renderShifts();
+    renderExpenses();
     renderAnalytics(granularity || currentHoursGranularity());
   }
 
 
   function switchView(name) {
+    currentView = name;
     document.querySelectorAll(".view").forEach(function (el) {
       el.classList.toggle("is-active", el.getAttribute("data-view") === name);
     });
@@ -959,6 +1145,7 @@ function init() {
       el.setAttribute("aria-selected", active ? "true" : "false");
     });
     $("viewTitle").textContent = VIEW_TITLES[name];
+    $("addBtn").setAttribute("aria-label", name === "ausgaben" ? "Neue Ausgabe erfassen" : "Neue Schicht erfassen");
     window.scrollTo(0, 0);
   }
 
@@ -1143,6 +1330,78 @@ function init() {
     render();
   }
 
+  /* ----- Ausgaben-Sheet ----- */
+  function setExpenseCategory(category) {
+    document.querySelectorAll("#expenseCategories .chip").forEach(function (chip) {
+      var active = chip.getAttribute("data-category") === category;
+      chip.classList.toggle("is-selected", active);
+      chip.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+  }
+  function selectedExpenseCategory() {
+    var active = document.querySelector("#expenseCategories .chip.is-selected");
+    return active ? active.getAttribute("data-category") : "essen";
+  }
+  function openExpenseEditor(expense) {
+    editingExpenseId = expense ? expense.id : null;
+    deleteExpenseArmed = false;
+    $("deleteExpenseBtn").hidden = !expense;
+    $("deleteExpenseBtn").textContent = "Ausgabe löschen";
+    $("deleteExpenseBtn").classList.remove("is-armed");
+    $("expenseEditorTitle").textContent = expense ? "Ausgabe bearbeiten" : "Neue Ausgabe";
+    setError("expenseError", "");
+    $("eDate").value = expense ? expense.date : dateInputValue(new Date());
+    $("eAmount").value = expense ? comma2String(centsOf(expense.amount)) : "";
+    $("eNote").value = expense ? (expense.note || "") : "";
+    setExpenseCategory(expense ? expense.category : "essen");
+
+    var backdrop = $("expenseBackdrop");
+    var sheet = $("expenseSheet");
+    backdrop.hidden = false;
+    sheet.hidden = false;
+    document.body.style.overflow = "hidden";
+    requestAnimationFrame(function () {
+      backdrop.classList.add("is-open");
+      sheet.classList.add("is-open");
+    });
+  }
+  function closeExpenseEditor() {
+    var backdrop = $("expenseBackdrop");
+    var sheet = $("expenseSheet");
+    backdrop.classList.remove("is-open");
+    sheet.classList.remove("is-open");
+    sheet.style.visibility = "visible";
+    document.body.style.overflow = "";
+    setTimeout(function () {
+      backdrop.hidden = true;
+      sheet.hidden = true;
+      sheet.style.visibility = "";
+    }, 430);
+  }
+  function saveExpenseEditor() {
+    setError("expenseError", "");
+    var amount = parseMoneyStrict($("eAmount").value);
+    var nowIso = new Date().toISOString();
+    var existing = editingExpenseId ? expenses.filter(function (e) { return e.id === editingExpenseId; })[0] : null;
+    var record = {
+      id: existing ? existing.id : newId(),
+      date: $("eDate").value,
+      category: selectedExpenseCategory(),
+      amount: amount.cents === null ? "" : moneyString(amount.cents),
+      note: $("eNote").value.trim() || null,
+      createdAt: existing ? existing.createdAt : nowIso,
+      updatedAt: nowIso
+    };
+    var error = validateExpense(record);
+    if (error) { setError("expenseError", error); return; }
+    if (existing) expenses = expenses.map(function (e) { return e.id === record.id ? record : e; });
+    else expenses.push(record);
+    saveExpenses(expenses);
+    closeExpenseEditor();
+    render();
+  }
+
+
   /* ----- Downloads ----- */
   function download(filename, content, type) {
     var blob = new Blob([content], { type: type });
@@ -1174,13 +1433,22 @@ function init() {
       renderAnalytics();
       return;
     }
+    var expenseButton = event.target.closest("[data-expense-id]");
+    if (expenseButton) {
+      var expense = expenses.filter(function (e) { return e.id === expenseButton.getAttribute("data-expense-id"); })[0];
+      if (expense) openExpenseEditor(expense);
+      return;
+    }
     var button = event.target.closest("[data-edit-id]");
     if (!button) return;
     var shift = shifts.filter(function (s) { return s.id === button.getAttribute("data-edit-id"); })[0];
     if (shift) openEditor(shift);
   });
 
-  $("addBtn").addEventListener("click", function () { openEditor(null); });
+  $("addBtn").addEventListener("click", function () {
+    if (currentView === "ausgaben") openExpenseEditor(null);
+    else openEditor(null);
+  });
   $("emptyAddBtn").addEventListener("click", function () { openEditor(null); });
   $("shiftsEmptyAddBtn").addEventListener("click", function () { openEditor(null); });
   $("cancelBtn").addEventListener("click", closeEditor);
@@ -1205,10 +1473,47 @@ function init() {
     updatePreview();
   });
 
-  /* Monatsnavigation – Dashboard und Analyse haben getrennten Monat-State. */
+  /* Ausgaben-Sheet */
+  $("expenseCancelBtn").addEventListener("click", closeExpenseEditor);
+  $("expenseBackdrop").addEventListener("click", closeExpenseEditor);
+  $("expenseDoneBtn").addEventListener("click", saveExpenseEditor);
+  $("expenseForm").addEventListener("submit", function (event) { event.preventDefault(); saveExpenseEditor(); });
+  $("expenseCategories").addEventListener("click", function (event) {
+    var chip = event.target.closest("[data-category]");
+    if (chip) setExpenseCategory(chip.getAttribute("data-category"));
+  });
+  $("deleteExpenseBtn").addEventListener("click", function () {
+    var btn = $("deleteExpenseBtn");
+    if (!deleteExpenseArmed) {
+      deleteExpenseArmed = true;
+      btn.textContent = "Wirklich löschen? Nochmal tippen";
+      btn.classList.add("is-armed");
+      setTimeout(function () {
+        deleteExpenseArmed = false;
+        btn.textContent = "Ausgabe löschen";
+        btn.classList.remove("is-armed");
+      }, 3000);
+      return;
+    }
+    expenses = expenses.filter(function (e) { return e.id !== editingExpenseId; });
+    saveExpenses(expenses);
+    closeExpenseEditor();
+    render();
+  });
+
+  /* Monatsnavigation – Dashboard, Ausgaben und Analyse haben getrennte Monat-States. */
   $("dashPrev").addEventListener("click", function () { dashboardMonth = addMonths(dashboardMonth, -1); renderDashboard(); });
   $("dashNext").addEventListener("click", function () { dashboardMonth = addMonths(dashboardMonth, 1); renderDashboard(); });
   $("dashToday").addEventListener("click", function () { dashboardMonth = monthStart(new Date()); renderDashboard(); });
+  $("expPrev").addEventListener("click", function () { expensesMonth = addMonths(expensesMonth, -1); renderExpenses(); });
+  $("expNext").addEventListener("click", function () { expensesMonth = addMonths(expensesMonth, 1); renderExpenses(); });
+  $("expToday").addEventListener("click", function () { expensesMonth = monthStart(new Date()); renderExpenses(); });
+  $("exportExpensesCsvBtn").addEventListener("click", function () {
+    var year = expensesMonth.getFullYear(), monthIndex = expensesMonth.getMonth();
+    var suffix = year + "-" + pad2(monthIndex + 1);
+    download("Schichtbuch_Ausgaben_" + suffix + ".csv",
+      csvExpenses(expensesInMonth(expenses, year, monthIndex)), "text/csv;charset=utf-8");
+  });
   $("anaPrev").addEventListener("click", function () { analyticsMonth = addMonths(analyticsMonth, -1); renderAnalytics(); });
   $("anaNext").addEventListener("click", function () { analyticsMonth = addMonths(analyticsMonth, 1); renderAnalytics(); });
   $("anaToday").addEventListener("click", function () { analyticsMonth = monthStart(new Date()); renderAnalytics(); });
@@ -1273,7 +1578,7 @@ function init() {
   });
   $("exportBackupBtn").addEventListener("click", function () {
     download("Schichtbuch_Backup_" + todayStamp() + ".json",
-      JSON.stringify(makeBackup(shifts, settings), null, 2), "application/json");
+      JSON.stringify(makeBackup(shifts, settings, expenses), null, 2), "application/json");
   });
   $("importBtn").addEventListener("click", function () { $("importFile").click(); });
   $("importFile").addEventListener("change", function (event) {
@@ -1288,9 +1593,16 @@ function init() {
           shifts = shifts.map(function (s) { return s.id === record.id ? record : s; });
         });
         shifts = shifts.concat(plan.insert);
+        var expensePlan = mergeImport(expenses, backup.expenses || []);
+        expensePlan.replace.forEach(function (record) {
+          expenses = expenses.map(function (e) { return e.id === record.id ? record : e; });
+        });
+        expenses = expenses.concat(expensePlan.insert);
         saveShifts(shifts);
+        saveExpenses(expenses);
         render();
-        showSettingsMessage(plan.imported + " Schichten importiert, " + plan.skipped + " übersprungen.");
+        showSettingsMessage(plan.imported + " Schichten und " + expensePlan.imported + " Ausgaben importiert, " +
+          (plan.skipped + expensePlan.skipped) + " übersprungen.");
       } catch (error) {
         showSettingsMessage(error.message || "Import fehlgeschlagen. Nichts wurde geändert.");
       }
@@ -1309,8 +1621,10 @@ function init() {
       return;
     }
     shifts = [];
+    expenses = [];
     settings = { defaultHourlyWage: null, defaultBreakMinutes: 0, defaultLocation: null, lastStart: "18:00", lastEnd: "02:00" };
     saveShifts(shifts);
+    saveExpenses(expenses);
     saveSettings(settings);
     $("setWage").value = ""; $("setBreak").value = "0"; $("setLocation").value = "";
     deleteAllArmed = false;
@@ -1360,6 +1674,8 @@ function init() {
       var state = await remoteRequest("GET", "api/state");
       shifts = Array.isArray(state.shifts) ? state.shifts : [];
       remoteShiftsSnapshot = cloneValue(shifts);
+      expenses = Array.isArray(state.expenses) ? state.expenses : [];
+      remoteExpensesSnapshot = cloneValue(expenses);
       settings = Object.assign(cloneValue(REMOTE_SETTINGS_DEFAULTS), state.settings || {});
       remoteMode = true;
       renderSettingsForm();
@@ -1373,12 +1689,17 @@ function init() {
       if (!remoteMode || remoteSyncPending) return;
       var sheet = $("editorSheet");
       if (sheet && !sheet.hidden) return;
-      remoteRequest("GET", "api/shifts").then(function (remoteShifts) {
-        if (remoteSyncPending) return;
-        shifts = remoteShifts;
-        remoteShiftsSnapshot = cloneValue(remoteShifts);
-        render();
-      }).catch(function () { /* Verbindung später erneut versuchen; lokale Ansicht bleibt */ });
+      var expenseSheet = $("expenseSheet");
+      if (expenseSheet && !expenseSheet.hidden) return;
+      Promise.all([remoteRequest("GET", "api/shifts"), remoteRequest("GET", "api/expenses")])
+        .then(function (results) {
+          if (remoteSyncPending) return;
+          shifts = results[0];
+          remoteShiftsSnapshot = cloneValue(shifts);
+          expenses = results[1];
+          remoteExpensesSnapshot = cloneValue(expenses);
+          render();
+        }).catch(function () { /* Verbindung später erneut versuchen; lokale Ansicht bleibt */ });
     }, 5000);
   }
 

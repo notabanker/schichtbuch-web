@@ -68,6 +68,32 @@
       </div>
     </section>
 
+    <!-- Ausgaben -->
+    <section class="view" data-view="ausgaben" aria-label="Ausgaben">
+      <div class="month-nav" aria-label="Monat wechseln">
+        <button type="button" class="month-step" id="expPrev" aria-label="Vorheriger Monat">‹</button>
+        <div class="month-nav-title"><h2 id="expensesMonthTitle"></h2><button type="button" class="today-link" id="expToday">Heute</button></div>
+        <button type="button" class="month-step" id="expNext" aria-label="Nächster Monat">›</button>
+      </div>
+
+      <div class="kpi-grid" id="expenseKpis"></div>
+
+      <h2 class="section-title">Nach Kategorie</h2>
+      <div class="card breakdown-card" id="expenseBreakdown"></div>
+
+      <h2 class="section-title">Einträge</h2>
+      <div class="card" id="expenseListCard" hidden>
+        <ul class="row-list" id="expenseList"></ul>
+      </div>
+      <div class="empty-state" id="expensesEmpty">
+        <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 5.5h14v15l-2.3-1.5-2.35 1.5-2.35-1.5L9.65 20 7.3 18.5 5 20z"/><path d="M9 10h6M9 14h4"/></svg>
+        <p class="empty-title">Noch keine Ausgaben in diesem Monat.</p>
+        <p class="empty-text">Tippe auf +, um Weed, Koks, Zigaretten, Essen oder Sonstiges einzutragen.</p>
+      </div>
+
+      <button type="button" class="button button--prominent button--block" id="exportExpensesCsvBtn">Monat als CSV</button>
+    </section>
+
     <!-- Monatsanalyse -->
     <section class="view" data-view="analyse" aria-label="Analyse">
       <div class="month-nav" aria-label="Monat wechseln">
@@ -194,6 +220,10 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1" fill="currentColor" stroke="none"/><circle cx="4" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="4" cy="18" r="1" fill="currentColor" stroke="none"/></svg>
       <span>Schichten</span>
     </button>
+    <button type="button" class="tab" data-tab="ausgaben" aria-selected="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5.5h14v15l-2.3-1.5-2.35 1.5-2.35-1.5L9.65 20 7.3 18.5 5 20z"/><path d="M9 10h6M9 14h4"/></svg>
+      <span>Ausgaben</span>
+    </button>
     <button type="button" class="tab" data-tab="analyse" aria-selected="false">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V9M12 19V5M20 19v-7M3 19h18"/></svg>
       <span>Analyse</span>
@@ -243,6 +273,36 @@
       <p class="preview" id="previewLine" aria-live="polite">–</p>
 
       <button type="button" class="button row-button--destructive sheet-delete" id="deleteShiftBtn" hidden>Schicht löschen</button>
+    </form>
+  </div>
+
+  <!-- Ausgaben-Sheet -->
+  <div class="sheet-backdrop" id="expenseBackdrop" hidden></div>
+  <div class="sheet" id="expenseSheet" role="dialog" aria-modal="true" aria-labelledby="expenseEditorTitle" hidden>
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div class="sheet-head">
+      <button type="button" class="sheet-cancel" id="expenseCancelBtn">Abbrechen</button>
+      <h2 id="expenseEditorTitle">Neue Ausgabe</h2>
+      <button type="button" class="sheet-done" id="expenseDoneBtn">Speichern</button>
+    </div>
+    <form id="expenseForm" novalidate>
+      <div class="card sheet-card">
+        <label class="form-row" for="eDate"><span>Datum</span><input id="eDate" type="date" required></label>
+        <label class="form-row form-row--last" for="eAmount"><span>Betrag</span><input id="eAmount" type="text" inputmode="decimal" placeholder="0,00" autocomplete="off" aria-label="Betrag in Euro"></label>
+      </div>
+      <p class="card-note chip-note">Kategorie</p>
+      <div class="chip-group" id="expenseCategories" role="group" aria-label="Kategorie">
+        <button type="button" class="chip" data-category="weed" aria-pressed="false">Weed</button>
+        <button type="button" class="chip" data-category="koks" aria-pressed="false">Koks</button>
+        <button type="button" class="chip" data-category="zigaretten" aria-pressed="false">Zigaretten</button>
+        <button type="button" class="chip is-selected" data-category="essen" aria-pressed="true">Essen</button>
+        <button type="button" class="chip" data-category="sonstiges" aria-pressed="false">Sonstiges</button>
+      </div>
+      <div class="card sheet-card">
+        <label class="form-row form-row--last" for="eNote"><span>Notiz</span><input id="eNote" type="text" placeholder="optional" autocomplete="off"></label>
+      </div>
+      <p class="form-error" id="expenseError" role="alert" hidden></p>
+      <button type="button" class="button row-button--destructive sheet-delete" id="deleteExpenseBtn" hidden>Ausgabe löschen</button>
     </form>
   </div>
 

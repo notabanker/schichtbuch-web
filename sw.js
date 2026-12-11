@@ -1,7 +1,7 @@
 /* Schichtbuch Web – offline nach erstem Besuch.
    Network-first: online gilt immer der aktuelle Stand, offline der Cache.
    Bei Änderungen an index/styles/app die Versionsnummer erhöhen. */
-const CACHE = 'schichtbuch-web-v3-postgresql';
+const CACHE = 'schichtbuch-web-v4-ausgaben';
 const ASSETS = [
   './',
   './index.html',

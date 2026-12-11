@@ -709,6 +709,25 @@ main {
 .form-row[hidden] { display: none; }
 .sheet-card + .sheet-card { margin-top: 10px; }
 
+/* Ausgaben-Kategorien */
+.chip-note { margin: 14px 20px 0; }
+.chip-group { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 16px 0; }
+.chip {
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 18px;
+  background: var(--card);
+  color: var(--label);
+  font-size: 14px;
+  font-weight: 500;
+  border: 1px solid var(--separator);
+  transition-property: background-color, color, border-color, transform;
+  transition-duration: 140ms;
+  transition-timing-function: ease-out;
+}
+.chip.is-selected { background: var(--blue); border-color: var(--blue); color: #FFFFFF; font-weight: 600; }
+.chip:active { transform: scale(0.95); }
+
 /* Dashboard empty-state fix after V1 IDs rename */
 .empty-state .empty-action { margin-top: 16px; }
 

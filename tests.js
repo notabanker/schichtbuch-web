@@ -94,6 +94,52 @@ const overnightValid = shift({start:m.localDateTime('2026-03-31','22:00',0).toIS
 eq('Monatsübergang nach Start',m.breakdownMonth([overnightValid],2026,2).count,1);
 eq('Monatsübergang nicht in Folgemonat',m.breakdownMonth([overnightValid],2026,3).count,0);
 
+/* Ausgaben (A10–A14) */
+function expense(overrides) {
+  return Object.assign({
+    id: 'e1', date: '2026-03-15', category: 'weed', amount: '12.50',
+    note: null, createdAt: '2026-03-15T10:00:00.000Z', updatedAt: '2026-03-15T10:00:00.000Z'
+  }, overrides || {});
+}
+eq('A10 Ausgabe gültig', m.validateExpense(expense()), null);
+eq('A10 Datum ungültig', m.validateExpense(expense({date:'2026-02-30'})), 'Das Datum ist ungültig.');
+eq('A10 Kategorie unbekannt', m.validateExpense(expense({category:'kaffee'})), 'Unbekannte Kategorie.');
+eq('A10 Betrag null', m.validateExpense(expense({amount:'0,00'})), 'Der Betrag muss größer als 0 sein.');
+eq('A10 Betrag negativ', m.validateExpense(expense({amount:'-5,00'})), 'Der Betrag muss größer als 0 sein.');
+eq('A10 Betrag ungültig', m.validateExpense(expense({amount:'abc'})), 'Bitte einen gültigen Betrag eingeben.');
+
+const expenseList = [
+  expense({id:'e1', date:'2026-03-15', category:'weed', amount:'12.50'}),
+  expense({id:'e2', date:'2026-03-02', category:'essen', amount:'7.30'}),
+  expense({id:'e3', date:'2026-03-20', category:'weed', amount:'5.00'}),
+  expense({id:'e4', date:'2026-04-01', category:'koks', amount:'50.00'}),
+  expense({id:'e5', date:'2026-03-31', category:'zigaretten', amount:'9.00', note:'Schachtel'})
+];
+const totals3 = m.expenseTotals(expenseList, 2026, 2);
+eq('A11 Monatssumme', totals3.totalCents, 3380);
+eq('A11 Anzahl', totals3.count, 4);
+eq('A11 Weed summiert', totals3.byCategory.find(r=>r.key==='weed'), {key:'weed',label:'Weed',cents:1750,count:2});
+eq('A11 April getrennt', m.expenseTotals(expenseList, 2026, 3).totalCents, 5000);
+eq('A11 unbekannte Kategorie ignoriert', m.expenseTotals([expense({category:'kaffee', amount:'3.00'})], 2026, 2).totalCents, 0);
+eq('A12 Monatsschlüssel', m.expenseMonthKey('2026-03-15'), '2026-03');
+eq('A12 Liste absteigend', m.expensesInMonth(expenseList, 2026, 2).map(e=>e.date), ['2026-03-31','2026-03-20','2026-03-15','2026-03-02']);
+
+const ausgabenCsv = m.csvExpenses(m.expensesInMonth(expenseList, 2026, 2));
+eq('A13 CSV BOM', ausgabenCsv.charCodeAt(0), 0xFEFF);
+ok('A13 CSV Kopf + Betrag', ausgabenCsv.includes('Datum;Kategorie;Betrag;Notiz') && ausgabenCsv.includes('15.03.2026;Weed;12,50;'));
+ok('A13 CSV Notiz', ausgabenCsv.includes('31.03.2026;Zigaretten;9,00;Schachtel'));
+
+const backupWithExpenses = m.makeBackup([t2], backupSettings, expenseList);
+eq('A14 Backup enthält Ausgaben', backupWithExpenses.expenses.length, 5);
+const roundExpenses = m.parseBackup(JSON.stringify(backupWithExpenses));
+eq('A14 Round-Trip Ausgaben', roundExpenses.expenses.map(e=>e.id), ['e2','e1','e3','e5','e4']);
+ok('A14 Round-Trip Betrag', roundExpenses.expenses.some(e=>e.id==='e2' && e.amount==='7.30'));
+const oldBackup = m.parseBackup(JSON.stringify({formatVersion:1, shifts:[t2]}));
+eq('A14 altes Backup ohne Ausgaben', oldBackup.expenses, []);
+let brokeExpense = false;
+try { m.parseBackup(JSON.stringify(m.makeBackup([t2], backupSettings, [expense({amount:'0'})]))); } catch (e) { brokeExpense = true; }
+eq('A14 kaputte Ausgabe wirft', brokeExpense, true);
+
 console.log('---');
 console.log(`${checks-failures}/${checks} bestanden`);
 if (failures) process.exit(1);
