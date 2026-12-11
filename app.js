@@ -2361,6 +2361,7 @@ function init() {
   var quickStartDateStr = null;
   var quickEndDateStr = null;
   var quickFromClock = false;
+  var quickSavedShiftId = null;
   var quickTemplateExplicit = false;
   var quickDiscardArmed = false;
   function setQuickError(text) {
@@ -2464,6 +2465,7 @@ function init() {
     opts = opts || {};
     quickTemplateExplicit = false;
     quickSavedId = null;
+    quickSavedShiftId = null;
     quickFromClock = !!opts.fromClock;
     quickStartDateStr = opts.startDateStr || dateInputValue(new Date());
     quickEndDateStr = opts.endDateStr || null;
@@ -2590,6 +2592,7 @@ function init() {
     saveShifts(shifts);
     if (quickFromClock) { quickFromClock = false; clearActiveShift(); }
     quickSavedId = record.id;
+    quickSavedShiftId = record.id;
     render();
     $("quickConfirm").hidden = true;
     $("quickDone").hidden = false;
@@ -2652,6 +2655,11 @@ function init() {
   });
   $("quickDetailedBtn").addEventListener("click", function () { closeQuickFlow(); openEditor(null); });
   $("quickDoneBtn").addEventListener("click", closeQuickFlow);
+  $("quickAddExpenseBtn").addEventListener("click", function () {
+    var shiftId = quickSavedShiftId;
+    closeQuickFlow();
+    openExpenseEditor(null, shiftId);
+  });
   $("quickEditBtn").addEventListener("click", function () {
     var shift = quickSavedId ? shiftById(quickSavedId) : null;
     closeQuickFlow();

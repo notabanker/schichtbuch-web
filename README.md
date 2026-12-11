@@ -81,7 +81,7 @@ für Quote, Rekorde, Ziel und Prognose – der „echte“ Verdienst.
 **Quick Entry** – der + -Button startet einen geführten Flow (Vorlage →
 Anfangszeit → Endzeit mit „Jetzt beendet“ + Pausen-Chips → Laden →
 Stundenlohn/Trinkgeld → Prüfen → Speichern mit Erfolgs-Screen);
-„Ausführlich erfassen …“ öffnet das klassische Sheet. Vorlagen erscheinen
+„Ausführlich erfassen …“ öffnet das klassische Sheet. Nach dem Speichern fragt der Flow „Noch Ausgaben gehabt?“ – Ja öffnet das Ausgaben-Sheet mit der Schicht vorausgewählt. Vorlagen erscheinen
 als Buttons unter der Stempelkarte und werden im Flow nach Uhrzeit
 vorgeschlagen. **Trinkgeld-Rekorde** – eigene Dashboard-Karte mit 🔥:
 bester Tag, beste Schicht, bestes €/h, Serie (aktuelle/längste), bester
@@ -146,7 +146,7 @@ Safari-Browser-Freigabe.
 | Datei | Zweck |
 |---|---|
 | `index.html`, `styles.css`, `app.js` | App + Analytics |
-| `sw.js` | Network-first + Offline-Cache, API niemals cachen, Cache `tipsyledger-web-v22-tipout` |
+| `sw.js` | Network-first + Offline-Cache, API niemals cachen, Cache `tipsyledger-web-v23-ausgabenprompt` |
 | `manifest.webmanifest`, `icons/` | Installation + Icons |
 | `tests.js` | Node-Regressionstests |
 | `docs/V2-PLAN.md` | V2-Plan / Nicht-Ziele |

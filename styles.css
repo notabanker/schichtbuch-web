@@ -1272,3 +1272,10 @@ main {
 .clock-discard-btn:active { transform: scale(0.96); }
 .clock-discard-btn.is-armed { background: var(--red); border-color: var(--red); color: #FFFFFF; }
 .sheet-cancel.is-armed { color: var(--red); font-weight: 700; }
+
+/* Ausgaben-Prompt nach dem Speichern im Quick Entry */
+.expense-prompt { margin-top: 18px; }
+.expense-prompt-title { font-size: 17px; font-weight: 750; letter-spacing: -0.01em; }
+.expense-prompt-hint { font-size: 13.5px; color: var(--secondary-label); margin-top: 3px; text-wrap: pretty; }
+.expense-prompt-btns { display: flex; gap: 10px; margin-top: 12px; }
+.expense-prompt-btns .button { flex: 1; min-height: 54px; }
