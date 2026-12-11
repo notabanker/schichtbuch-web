@@ -1,7 +1,8 @@
 # Schichtbuch Web (PWA · LocalStorage oder PostgreSQL)
 
 Offline-fähige, installierbare Schichtbuch-App, kein Build und keine Framework-
-Abhängigkeiten. Ruhiges Kassenbuch-Design: warmes Papier, Tintenblau + Gold,
+Abhängigkeiten. Liquid-Glass-Design: Pearl-Weiß/Tief-Ink mit Aurora-Glows,
+transluzente Glas-Karten und schwebende Tab-Pille, Tintenblau + Gold,
 Hero-Kennzahl „Übrig“, eigenes Logo (`web/icons/logo.svg` → PWA-Icons).
 
 ## Zwei Betriebsarten
@@ -106,7 +107,7 @@ Safari-Browser-Freigabe.
 | Datei | Zweck |
 |---|---|
 | `index.html`, `styles.css`, `app.js` | App + Analytics |
-| `sw.js` | Network-first + Offline-Cache, API niemals cachen, Cache `schichtbuch-web-v10-clean-ui` |
+| `sw.js` | Network-first + Offline-Cache, API niemals cachen, Cache `schichtbuch-web-v11-liquid-glass` |
 | `manifest.webmanifest`, `icons/` | Installation + Icons |
 | `tests.js` | Node-Regressionstests |
 | `docs/V2-PLAN.md` | V2-Plan / Nicht-Ziele |
