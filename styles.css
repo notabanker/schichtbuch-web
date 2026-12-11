@@ -385,6 +385,7 @@ main {
 .shift-row-side { text-align: right; flex-shrink: 0; }
 .shift-row-total { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .shift-row-tip { font-size: 13px; color: var(--gold); font-weight: 600; font-variant-numeric: tabular-nums; }
+.shift-row-expenses { color: var(--red); font-weight: 600; font-variant-numeric: tabular-nums; }
 
 .month-heading {
   font-size: 16px;
@@ -460,6 +461,19 @@ main {
   font-variant-numeric: tabular-nums;
 }
 .form-row input::placeholder { color: var(--secondary-label); }
+.form-row select {
+  font: inherit;
+  font-size: 16px;
+  color: var(--label);
+  background: transparent;
+  border: 0;
+  outline: none;
+  text-align: right;
+  min-width: 0;
+  width: 58%;
+  min-height: 44px;
+  text-overflow: ellipsis;
+}
 .form-row input.switch-input { width: 24px; min-width: 24px; accent-color: var(--accent); }
 .row-hint { color: var(--secondary-label); font-size: 12px; font-weight: 500; }
 .form-row:focus-within { background: var(--track); }
@@ -504,6 +518,19 @@ main {
 .row-button--last { border-bottom: 0; }
 .row-button:active { background: var(--track); transform: scale(0.995); }
 .row-button--destructive { color: var(--red); justify-content: center; }
+.row-button--add { color: var(--accent); justify-content: center; font-weight: 600; }
+.expenses-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 10px 16px;
+  border-bottom: 0.5px solid var(--separator);
+  font-size: 15px;
+  font-weight: 600;
+}
+.expenses-card-head strong { color: var(--red); font-variant-numeric: tabular-nums; }
 .row-button .chevron { color: var(--secondary-label); font-size: 22px; line-height: 1; }
 .card-note {
   font-size: 13px;

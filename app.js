@@ -371,6 +371,9 @@ function validateExpense(expense) {
   var amount = parseMoneyStrict(expense.amount);
   if (amount.invalid || amount.cents === null) return "Bitte einen gültigen Betrag eingeben.";
   if (amount.cents <= 0) return "Der Betrag muss größer als 0 sein.";
+  if (expense.shiftId !== null && expense.shiftId !== undefined && expense.shiftId !== "") {
+    if (typeof expense.shiftId !== "string" || !expense.shiftId.trim()) return "Ungültige Schicht.";
+  }
   return null;
 }
 
@@ -512,6 +515,7 @@ function parseBackup(text) {
     var error = validateExpense(expense);
     if (error) throw new Error("Ausgabe " + (index + 1) + " ist ungültig: " + error + " Nichts wurde importiert.");
     if (!expense.id) expense.id = newId();
+    if (!expense.shiftId) expense.shiftId = null;
   });
   return data;
 }
@@ -758,6 +762,19 @@ function init() {
   function sortedDesc() {
     return shifts.slice().sort(function (a, b) { return new Date(b.start) - new Date(a.start); });
   }
+  function shiftById(id) {
+    return shifts.filter(function (s) { return s.id === id; })[0] || null;
+  }
+  function linkedExpensesFor(shiftId) {
+    return expenses.filter(function (e) { return e.shiftId === shiftId; });
+  }
+  function linkedExpenseCents(shiftId) {
+    return linkedExpensesFor(shiftId).reduce(function (sum, e) { return sum + centsOf(e.amount); }, 0);
+  }
+  function shiftOptionLabel(shift) {
+    var st = new Date(shift.start), en = new Date(shift.end);
+    return fmtDateShortDE(st) + " · " + fmtTimeDE(st) + "–" + fmtTimeDE(en) + (shift.location ? " · " + shift.location : "");
+  }
   function shiftRowHtml(shift) {
     var calc = calcShift(shift);
     var start = new Date(shift.start);
@@ -765,25 +782,33 @@ function init() {
     var timeText = fmtTimeDE(start) + "–" + fmtTimeDE(end) + (calc.isNextDay ? " +1" : "");
     var sub = timeText + " · " + fmtHours(calc.netMinutes) +
       (shift.location ? " · " + shift.location : "");
+    var linkedCents = linkedExpenseCents(shift.id);
     var label = "Schicht " + fmtDateDE(start) + ", " + timeText + ", " + fmtHours(calc.netMinutes) +
-      ", Gesamtverdienst " + fmtEUR(calc.totalCents);
+      ", Gesamtverdienst " + fmtEUR(calc.totalCents) +
+      (linkedCents > 0 ? ", Ausgaben " + fmtEUR(linkedCents) + " abgezogen" : "");
     return '<li><button type="button" class="shift-row" data-edit-id="' + escapeHtml(shift.id) +
       '" aria-label="' + escapeHtml(label) + '">' +
       '<span class="shift-row-main"><span class="shift-row-date">' + escapeHtml(fmtDateShortDE(start)) + "</span><br>" +
-      '<span class="shift-row-sub">' + escapeHtml(sub) + '</span></span>' +
+      '<span class="shift-row-sub">' + escapeHtml(sub) +
+      (linkedCents > 0 ? ' · <span class="shift-row-expenses">−' + escapeHtml(fmtEUR(linkedCents)) + " Ausgaben</span>" : "") +
+      '</span></span>' +
       '<span class="shift-row-side"><span class="shift-row-total">' + fmtEUR(calc.totalCents) + "</span><br>" +
       '<span class="shift-row-tip">' + fmtEUR(calc.tipCents) + " TG</span></span></button></li>";
   }
 
-  function expenseRowHtml(expense) {
+  function expenseRowHtml(expense, insideShift) {
     var label = expenseCategoryLabel(expense.category);
     var amount = centsOf(expense.amount);
     var date = new Date(expense.date + "T12:00:00");
-    var aria = label + " " + fmtEUR(amount) + " am " + fmtDateDE(date) + (expense.note ? ", " + expense.note : "");
+    var linkedShift = expense.shiftId ? shiftById(expense.shiftId) : null;
+    var aria = label + " " + fmtEUR(amount) + " am " + fmtDateDE(date) + (expense.note ? ", " + expense.note : "") +
+      (linkedShift && !insideShift ? ", zur Schicht am " + fmtDateDE(new Date(linkedShift.start)) : "");
     return '<li><button type="button" class="shift-row" data-expense-id="' + escapeHtml(expense.id) +
       '" aria-label="' + escapeHtml(aria) + '">' +
       '<span class="shift-row-main"><span class="shift-row-date">' + escapeHtml(label) + " · " + escapeHtml(fmtDateShortDE(date)) + "</span><br>" +
-      '<span class="shift-row-sub">' + escapeHtml(expense.note || "ohne Notiz") + '</span></span>' +
+      '<span class="shift-row-sub">' + escapeHtml(expense.note || "ohne Notiz") +
+      (linkedShift && !insideShift ? " · Schicht " + escapeHtml(fmtDateShortDE(new Date(linkedShift.start))) : "") +
+      '</span></span>' +
       '<span class="shift-row-side"><span class="shift-row-total">' + fmtEUR(amount) + "</span></span></button></li>";
   }
 
@@ -1215,8 +1240,13 @@ function init() {
     };
     var calc = calcShift(shift);
     if (breakVal >= calc.grossMinutes) { $("previewLine").textContent = "–"; return; }
-    $("previewLine").textContent = fmtHours(calc.netMinutes) + " · Grundlohn " +
+    var previewText = fmtHours(calc.netMinutes) + " · Grundlohn " +
       fmtEUR(calc.baseCents) + " · Trinkgeld " + fmtEUR(calc.tipCents) + " · Gesamt " + fmtEUR(calc.totalCents);
+    var linkedCents = editingId ? linkedExpenseCents(editingId) : 0;
+    if (linkedCents > 0) {
+      previewText += " · Ausgaben −" + fmtEUR(linkedCents) + " · Nach Ausgaben " + fmtEUR(calc.totalCents - linkedCents);
+    }
+    $("previewLine").textContent = previewText;
   }
 
   function openEditor(shift) {
@@ -1272,6 +1302,7 @@ function init() {
       backdrop.classList.add("is-open");
       sheet.classList.add("is-open");
     });
+    renderShiftExpenses();
     updatePreview();
   }
 
@@ -1361,7 +1392,27 @@ function init() {
     var active = document.querySelector("#expenseCategories .chip.is-selected");
     return active ? active.getAttribute("data-category") : "essen";
   }
-  function openExpenseEditor(expense) {
+  function renderShiftExpenses() {
+    var card = $("shiftExpensesCard");
+    if (!card) return;
+    card.hidden = !editingId;
+    if (!editingId) return;
+    var linked = linkedExpensesFor(editingId).slice().sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
+    $("shiftExpenseList").innerHTML = linked.map(function (e) { return expenseRowHtml(e, true); }).join("");
+    var total = linkedExpenseCents(editingId);
+    $("shiftExpensesTotal").textContent = total > 0 ? "−" + fmtEUR(total) : "keine";
+  }
+  function populateExpenseShiftSelect(selectedId) {
+    var select = $("eShift");
+    var options = ['<option value="">Keine Schicht</option>'];
+    sortedDesc().forEach(function (shift) {
+      options.push('<option value="' + escapeHtml(shift.id) + '">' + escapeHtml(shiftOptionLabel(shift)) + "</option>");
+    });
+    select.innerHTML = options.join("");
+    select.value = selectedId && shiftById(selectedId) ? selectedId : "";
+    select.disabled = shifts.length === 0;
+  }
+  function openExpenseEditor(expense, presetShiftId) {
     editingExpenseId = expense ? expense.id : null;
     deleteExpenseArmed = false;
     $("deleteExpenseBtn").hidden = !expense;
@@ -1373,6 +1424,13 @@ function init() {
     $("eAmount").value = expense ? comma2String(centsOf(expense.amount)) : "";
     $("eNote").value = expense ? (expense.note || "") : "";
     setExpenseCategory(expense ? expense.category : "essen");
+    var presetShiftId = presetShiftId || null;
+    if (!expense && !presetShiftId) {
+      var todayKey = dateInputValue(new Date());
+      var todayShift = shifts.filter(function (s) { return dateInputValue(new Date(s.start)) === todayKey; })[0];
+      if (todayShift) presetShiftId = todayShift.id;
+    }
+    populateExpenseShiftSelect(expense ? expense.shiftId : presetShiftId);
 
     var backdrop = $("expenseBackdrop");
     var sheet = $("expenseSheet");
@@ -1408,6 +1466,7 @@ function init() {
       category: selectedExpenseCategory(),
       amount: amount.cents === null ? "" : moneyString(amount.cents),
       note: $("eNote").value.trim() || null,
+      shiftId: $("eShift").value || null,
       createdAt: existing ? existing.createdAt : nowIso,
       updatedAt: nowIso
     };
@@ -1418,6 +1477,8 @@ function init() {
     saveExpenses(expenses);
     closeExpenseEditor();
     render();
+    renderShiftExpenses();
+    updatePreview();
   }
 
 
@@ -1518,6 +1579,19 @@ function init() {
     saveExpenses(expenses);
     closeExpenseEditor();
     render();
+    renderShiftExpenses();
+    updatePreview();
+  });
+
+  /* Schicht-Editor: verlinkte Ausgaben */
+  $("addExpenseToShiftBtn").addEventListener("click", function () {
+    if (editingId) openExpenseEditor(null, editingId);
+  });
+  $("shiftExpenseList").addEventListener("click", function (event) {
+    var button = event.target.closest("[data-expense-id]");
+    if (!button) return;
+    var expense = expenses.filter(function (e) { return e.id === button.getAttribute("data-expense-id"); })[0];
+    if (expense) openExpenseEditor(expense);
   });
 
   /* Monatsnavigation – Dashboard, Ausgaben und Analyse haben getrennte Monat-States. */
@@ -1566,8 +1640,14 @@ function init() {
       }, 3000);
       return;
     }
+    var removedShiftId = editingId;
+    var unlinkIso = new Date().toISOString();
     shifts = shifts.filter(function (s) { return s.id !== editingId; });
+    expenses = expenses.map(function (e) {
+      return e.shiftId === removedShiftId ? Object.assign({}, e, { shiftId: null, updatedAt: unlinkIso }) : e;
+    });
     saveShifts(shifts);
+    saveExpenses(expenses);
     closeEditor();
     render();
   });

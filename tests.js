@@ -149,6 +149,14 @@ eq('P2 CSV unverändert', m.csvExport([t2]).includes('128,00'), true);
 m.setAmountsHidden(false);
 eq('P3 fmtEUR wieder sichtbar', m.fmtEUR(1250), '12,50\u00A0€');
 
+/* Schicht-Verknüpfung von Ausgaben (L1–L2) */
+eq('L1 Ausgabe mit Schicht gültig', m.validateExpense(expense({shiftId:'shift-9'})), null);
+eq('L1 SchichtId Zahl ungültig', m.validateExpense(expense({shiftId:42})), 'Ungültige Schicht.');
+eq('L1 SchichtId leer ok', m.validateExpense(expense({shiftId:''})), null);
+const linkedBackup = m.makeBackup([], backupSettings, [expense({shiftId:'shift-9'})]);
+eq('L2 Roundtrip SchichtId', m.parseBackup(JSON.stringify(linkedBackup)).expenses[0].shiftId, 'shift-9');
+eq('L2 Ausgabe ohne SchichtId wird null', m.parseBackup(JSON.stringify(m.makeBackup([], backupSettings, [expense()]))).expenses[0].shiftId, null);
+
 console.log('---');
 console.log(`${checks-failures}/${checks} bestanden`);
 if (failures) process.exit(1);

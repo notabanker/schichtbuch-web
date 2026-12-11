@@ -286,6 +286,12 @@
 
       <p class="preview" id="previewLine" aria-live="polite">–</p>
 
+      <div class="card sheet-card" id="shiftExpensesCard" hidden>
+        <div class="expenses-card-head"><span>Ausgaben zu dieser Schicht</span><strong id="shiftExpensesTotal"></strong></div>
+        <ul class="row-list" id="shiftExpenseList"></ul>
+        <button type="button" class="row-button row-button--last row-button--add" id="addExpenseToShiftBtn">Ausgabe hinzufügen</button>
+      </div>
+
       <button type="button" class="button row-button--destructive sheet-delete" id="deleteShiftBtn" hidden>Schicht löschen</button>
     </form>
   </div>
@@ -302,7 +308,8 @@
     <form id="expenseForm" novalidate>
       <div class="card sheet-card">
         <label class="form-row" for="eDate"><span>Datum</span><input id="eDate" type="date" required></label>
-        <label class="form-row form-row--last" for="eAmount"><span>Betrag</span><input id="eAmount" type="text" inputmode="decimal" placeholder="0,00" autocomplete="off" aria-label="Betrag in Euro"></label>
+        <label class="form-row" for="eAmount"><span>Betrag</span><input id="eAmount" type="text" inputmode="decimal" placeholder="0,00" autocomplete="off" aria-label="Betrag in Euro"></label>
+        <label class="form-row form-row--last" for="eShift"><span>Schicht</span><select id="eShift" aria-label="Zugehörige Schicht"><option value="">Keine Schicht</option></select></label>
       </div>
       <p class="card-note chip-note">Kategorie</p>
       <div class="chip-group" id="expenseCategories" role="group" aria-label="Kategorie">

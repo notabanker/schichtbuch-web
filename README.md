@@ -65,6 +65,10 @@ Schnappschuss: eigener Stundenlohn → sonst Standard → sonst `nil`.
 **Weed, Koks, Zigaretten, Essen, Sonstiges**; Datum, Betrag, Notiz;
 Monatssumme, Summe je Kategorie, Verdienst und Übrig; Bearbeiten/Löschen;
 Monat als CSV. Das Dashboard zeigt zusätzlich **Ausgaben** und **Übrig**.
+Jede Ausgabe kann optional an eine Schicht verlinkt werden (Auswahl im
+Ausgaben-Sheet, vom Schicht-Editor aus vorausgewählt): Die Schicht zeigt die
+verlinkten Ausgaben als Abzug („Ausgaben zu dieser Schicht“, Vorschau
+„Nach Ausgaben …“), die Schichten-Liste markiert „−X Ausgaben“.
 
 **Einstellungen** – Standard-Stundenlohn/-Pause/-Ort; CSV-Export;
 JSON-Backup (Schichten **und** Ausgaben); Import Zusammenführen nach
@@ -94,7 +98,7 @@ Safari-Browser-Freigabe.
 | Datei | Zweck |
 |---|---|
 | `index.html`, `styles.css`, `app.js` | App + Analytics |
-| `sw.js` | Network-first + Offline-Cache, API niemals cachen, Cache `schichtbuch-web-v6-privatsphaere` |
+| `sw.js` | Network-first + Offline-Cache, API niemals cachen, Cache `schichtbuch-web-v7-schicht-link` |
 | `manifest.webmanifest`, `icons/` | Installation + Icons |
 | `tests.js` | Node-Regressionstests |
 | `docs/V2-PLAN.md` | V2-Plan / Nicht-Ziele |
