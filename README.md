@@ -62,13 +62,20 @@ Prognose-Zeile im Verlauf-Chart („Verlauf & Prognose“);
 effektiver Stundenlohn inkl. Trinkgeld; Ø-Werte; Trinkgeldquote;
 Arbeitstage; letzte Schichten.
 
-**Analyse – eigene Monatsseite** – Monat `‹ ›` + Heute; Kalender (TG pro Tag,
+**Analyse – eigene Monatsseite** – Monat `‹ ›` + Heute; Arbeitsort-Filter
+(Alle/Laden A/B/Ohne Ort) für alle Kennzahlen/Charts/Kalender plus
+Vergleichskarte pro Arbeitsort (Summe, Ø €/h, TG-Quote); Kalender (TG pro Tag,
 🔥 = bester Tag, Tippen öffnet die Schicht bzw. neue Schicht mit Datum); Aufschlüsselung
 Gesamtverdienst, Grundlohn, Trinkgeld bar/Karte/gesamt, Schichten,
 Arbeitstage, Stunden, effektiver Stundenlohn, Trinkgeldquote,
 Ø Trinkgeld/Schicht, Ø Gesamt/Schicht (je Δ); Charts **C1–C4**;
 **C3 pro Woche/pro Monat**; **nach Wochentag**; **nach Ort**; **Highlights**;
 Schichtenliste; **Monat als CSV**.
+
+**Start-Seite** – eigene Standard-Ansicht nach dem Öffnen: runder
+Stempelknopf + Startzeit-Presets nebeneinander (Vorlagen-Kacheln oder
+Jetzt/−1 Std./−2 Std.), Bestätigung = der Knopf selbst; Heute-Zeile mit
+TG + Serie.
 
 **Stempeluhr** – Dashboard-Karte: „Einstempeln“ startet blind (ein Tippen),
 Live-Timer läuft, „Ausstempeln“ öffnet den Quick Entry mit gestempelten
@@ -147,7 +154,7 @@ Safari-Browser-Freigabe.
 | Datei | Zweck |
 |---|---|
 | `index.html`, `styles.css`, `app.js` | App + Analytics |
-| `sw.js` | Network-first + Offline-Cache, API niemals cachen, Cache `tipsyledger-web-v24-kalender` |
+| `sw.js` | Network-first + Offline-Cache, API niemals cachen, Cache `tipsyledger-web-v25-startseite` |
 | `manifest.webmanifest`, `icons/` | Installation + Icons |
 | `tests.js` | Node-Regressionstests |
 | `docs/V2-PLAN.md` | V2-Plan / Nicht-Ziele |

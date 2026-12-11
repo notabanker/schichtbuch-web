@@ -312,6 +312,19 @@ const calDay = m.calendarMonth(calShifts, 2026, 0).find((c) => c && c.date === '
 eq('C2 Tag mit Schicht summiert TG', [calDay.count, calDay.tipCents], [1, 4000]);
 eq('C2 Tag ohne Schicht leer', m.calendarMonth(calShifts, 2026, 0).find((c) => c && c.date === '2026-01-06').count, 0);
 
+
+/* Pro-Arbeitsort-Statistiken (V1–V2) */
+const vsShifts = [
+  Object.assign(tipShift('v1', '2026-03-10', 40), { hourlyWage: '10.00', location: 'Theke Nord' }),
+  Object.assign(tipShift('v2', '2026-03-11', 100), { hourlyWage: '0.00', location: 'Café' }),
+  Object.assign(tipShift('v3', '2026-03-12', 10), { hourlyWage: '0.00', location: null })
+];
+const vs = m.venueStats(vsShifts, 2026, 2);
+eq('V1 Sortierung nach Summe', vs.map((r) => r.location), ['Café', 'Theke Nord', 'Ohne Ort']);
+eq('V1 Café Summe + Quote', [vs[0].totalCents, vs[0].quotePercent], [10000, 100]);
+eq('V1 Nord Ø pro Stunde', vs[1].perHourCents, 3000);
+eq('V2 leerer Monat', m.venueStats([], 2026, 0), []);
+
 console.log('---');
 console.log(`${checks-failures}/${checks} bestanden`);
 if (failures) process.exit(1);

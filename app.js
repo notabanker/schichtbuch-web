@@ -548,6 +548,26 @@ function calendarMonth(shifts, year, monthIndex) {
   return cells;
 }
 
+function venueStats(shifts, year, monthIndex) {
+  var groups = {};
+  shiftsInMonth(shifts, year, monthIndex).forEach(function (shift) {
+    var location = shift.location && shift.location.trim() ? shift.location.trim() : "Ohne Ort";
+    if (!groups[location]) groups[location] = { location: location, count: 0, totalCents: 0, tipCents: 0, netMinutes: 0 };
+    var calc = calcShift(shift);
+    var group = groups[location];
+    group.count += 1;
+    group.totalCents += calc.totalCents;
+    group.tipCents += calc.tipCents;
+    group.netMinutes += calc.netMinutes;
+  });
+  return Object.keys(groups).map(function (key) {
+    var group = groups[key];
+    group.quotePercent = group.totalCents > 0 ? group.tipCents * 100 / group.totalCents : null;
+    group.perHourCents = group.netMinutes > 0 ? Math.round(group.totalCents * 60 / group.netMinutes) : null;
+    return group;
+  }).sort(function (a, b) { return b.totalCents - a.totalCents; });
+}
+
 function mondayStart(date) {
   var day = new Date(date.getFullYear(), date.getMonth(), date.getDate());
   var daysSinceMonday = (day.getDay() + 6) % 7;
@@ -904,7 +924,7 @@ var TEMPLATES_KEY = "schichtbuch.shiftTemplates.v1";
 var ACTIVE_SHIFT_KEY = "schichtbuch.activeShift.v1";
 var SETTINGS_KEY = "schichtbuch.settings.v1";
 var HIDE_AMOUNTS_KEY = "schichtbuch.hideAmounts.v1";
-var VIEW_TITLES = { uebersicht: "Übersicht", schichten: "Schichten", ausgaben: "Ausgaben", analyse: "Analyse", einstellungen: "Einstellungen", rueckblick: "Dein Jahr" };
+var VIEW_TITLES = { start: "Start", uebersicht: "Übersicht", schichten: "Schichten", ausgaben: "Ausgaben", analyse: "Analyse", einstellungen: "Einstellungen", rueckblick: "Dein Jahr" };
 var REMOTE_SETTINGS_DEFAULTS = { defaultHourlyWage: null, defaultBreakMinutes: 0, defaultLocation: null, lastStart: "18:00", lastEnd: "02:00", displayName: null, onboardedAt: null, tipGoalCents: null, goalKind: "tip" };
 var remoteMode = false;
 var remoteShiftsSnapshot = [];
@@ -1140,7 +1160,7 @@ if (typeof module !== "undefined" && module.exports) {
     grossMinutesBetween: grossMinutesBetween, csvExport: csvExport, makeBackup: makeBackup,
     parseBackup: parseBackup, mergeImport: mergeImport, validateRecord: validateRecord,
     localDateTime: localDateTime, lastSixMonths: lastSixMonths,
-    breakdownMonth: breakdownMonth, compareValues: compareValues, monthlySeries: monthlySeries, forecastNextMonth: forecastNextMonth, yearReview: yearReview, shouldShowOnboarding: shouldShowOnboarding, tipRecords: tipRecords, brokenTipRecords: brokenTipRecords, goalProgress: goalProgress, roundClockTime: roundClockTime, calendarMonth: calendarMonth,
+    breakdownMonth: breakdownMonth, compareValues: compareValues, monthlySeries: monthlySeries, forecastNextMonth: forecastNextMonth, yearReview: yearReview, shouldShowOnboarding: shouldShowOnboarding, tipRecords: tipRecords, brokenTipRecords: brokenTipRecords, goalProgress: goalProgress, roundClockTime: roundClockTime, calendarMonth: calendarMonth, venueStats: venueStats,
     weeksInMonth: weeksInMonth, weekdayBreakdown: weekdayBreakdown, locationBreakdown: locationBreakdown,
     dailyTotals: dailyTotals, highlights: highlights, csvExportMonth: csvExportMonth,
     shiftsInMonth: shiftsInMonth, monthFromKey: monthFromKey,
@@ -1177,7 +1197,7 @@ function init() {
   var dashboardMonth = monthStart(new Date());
   var expensesMonth = monthStart(new Date());
   var analyticsMonth = monthStart(new Date());
-  var currentView = "uebersicht";
+  var currentView = "start";
   var editingId = null;
   var deleteArmed = false;
   var editingExpenseId = null;
@@ -1318,7 +1338,7 @@ function init() {
 
   function renderChartC1(monthDate) {
     var year = monthDate.getFullYear(), monthIndex = monthDate.getMonth();
-    var series = monthlySeries(shifts, year, monthIndex, 12);
+    var series = monthlySeries(analyseShifts(), year, monthIndex, 12);
     var aria = "Verdienst pro Monat: " + series.map(function (p) {
       return (p.label || monthShortLabel(p.year, p.monthIndex)) + " " + fmtEUR(p.totalCents);
     }).join(", ");
@@ -1328,7 +1348,7 @@ function init() {
   function renderChartC2(monthDate) {
     var el = document.getElementById("chartC2");
     if (!el) return;
-    var series = monthlySeries(shifts, monthDate.getFullYear(), monthDate.getMonth(), 12);
+    var series = monthlySeries(analyseShifts(), monthDate.getFullYear(), monthDate.getMonth(), 12);
     var max = Math.max.apply(null, series.map(function (p) { return p.totalCents; }).concat([1]));
     el.innerHTML = series.map(function (point) {
       var basePct = max > 0 ? point.baseCents / max * 100 : 0;
@@ -1348,10 +1368,10 @@ function init() {
     var year = monthDate.getFullYear(), monthIndex = monthDate.getMonth();
     var series, heading;
     if (granularity === "week") {
-      series = weeksInMonth(shifts, year, monthIndex);
+      series = weeksInMonth(analyseShifts(), year, monthIndex);
       heading = "Stunden pro Woche, Wochenbeginn Montag";
     } else {
-      series = monthlySeries(shifts, year, monthIndex, 12).map(function (point) {
+      series = monthlySeries(analyseShifts(), year, monthIndex, 12).map(function (point) {
         return { label: point.label, netMinutes: point.netMinutes };
       });
       heading = "Stunden pro Monat";
@@ -1365,7 +1385,7 @@ function init() {
   function renderChartC4(monthDate) {
     var el = document.getElementById("chartC4");
     if (!el) return;
-    var series = monthlySeries(shifts, monthDate.getFullYear(), monthDate.getMonth(), 12);
+    var series = monthlySeries(analyseShifts(), monthDate.getFullYear(), monthDate.getMonth(), 12);
     var n = series.length;
     var known = series.map(function (p, i) { return { point: p, index: i, value: p.quotaPercent }; })
       .filter(function (p) { return p.value !== null && p.value !== undefined; });
@@ -1444,7 +1464,7 @@ function init() {
 
   function renderWeekdayBreakdown(monthDate) {
     var labels = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
-    var rows = weekdayBreakdown(shifts, monthDate.getFullYear(), monthDate.getMonth());
+    var rows = weekdayBreakdown(analyseShifts(), monthDate.getFullYear(), monthDate.getMonth());
     var max = Math.max.apply(null, rows.map(function (r) { return r.totalCents; }).concat([1]));
     document.getElementById("weekdayBreakdown").innerHTML = rows.map(function (row) {
       var pct = row.totalCents > 0 ? Math.max(2, Math.round(row.totalCents / max * 100)) : 0;
@@ -1456,7 +1476,7 @@ function init() {
   }
 
   function renderLocationBreakdown(monthDate) {
-    var rows = locationBreakdown(shifts, monthDate.getFullYear(), monthDate.getMonth());
+    var rows = locationBreakdown(analyseShifts(), monthDate.getFullYear(), monthDate.getMonth());
     var el = document.getElementById("locationBreakdown");
     if (!rows.length) { el.innerHTML = '<p class="inline-hint">Keine Orte in diesem Monat.</p>'; return; }
     el.innerHTML = rows.map(function (row) {
@@ -1467,7 +1487,7 @@ function init() {
   }
 
   function renderHighlights(monthDate) {
-    var result = highlights(shifts, monthDate.getFullYear(), monthDate.getMonth());
+    var result = highlights(analyseShifts(), monthDate.getFullYear(), monthDate.getMonth());
     var html = "";
     if (result.bestDay) {
       html += insightRow("Bester Tag", fmtDateDE(localDateTime(result.bestDay.date, "12:00", 0)), fmtEUR(result.bestDay.totalCents));
@@ -1479,7 +1499,7 @@ function init() {
   }
 
   function renderAnalyticsMonthShifts(monthDate) {
-    var monthShifts = shiftsInMonth(shifts, monthDate.getFullYear(), monthDate.getMonth())
+    var monthShifts = shiftsInMonth(analyseShifts(), monthDate.getFullYear(), monthDate.getMonth())
       .sort(function (a, b) { return new Date(a.start) - new Date(b.start); });
     var el = document.getElementById("analyticsMonthShifts");
     if (!monthShifts.length) { el.innerHTML = ""; return; }
@@ -1499,7 +1519,7 @@ function init() {
   function renderCalendar(monthDate) {
     var grid = $("calGrid");
     if (!grid) return;
-    var cells = calendarMonth(shifts, monthDate.getFullYear(), monthDate.getMonth());
+    var cells = calendarMonth(analyseShifts(), monthDate.getFullYear(), monthDate.getMonth());
     var todayKey = dateInputValue(new Date());
     var bestTip = 0;
     cells.forEach(function (cell) { if (cell && cell.tipCents > bestTip) bestTip = cell.tipCents; });
@@ -1521,22 +1541,78 @@ function init() {
     var cell = event.target.closest("[data-cal-date]");
     if (!cell) return;
     var dateStr = cell.getAttribute("data-cal-date");
-    var dayShifts = shifts.filter(function (s) { return dateInputValue(new Date(s.start)) === dateStr; });
+    var dayShifts = analyseShifts().filter(function (s) { return dateInputValue(new Date(s.start)) === dateStr; });
     dayShifts.sort(function (a, b) { return new Date(a.start) - new Date(b.start); });
     if (dayShifts.length) openEditor(dayShifts[0]);
     else openEditor(null, dateStr);
   });
 
+  var analyseVenue = "";
+  function analyseShifts() {
+    if (!analyseVenue) return shifts.slice();
+    if (analyseVenue === "__none") {
+      return shifts.filter(function (s) { return !(s.location && s.location.trim()); });
+    }
+    return shifts.filter(function (s) { return (s.location || "").trim() === analyseVenue; });
+  }
+  function renderVenueFilter() {
+    var wrap = $("venueFilter");
+    if (!wrap) return;
+    var names = [];
+    venues.forEach(function (venue) {
+      if (names.indexOf(venue.name) === -1) names.push(venue.name);
+    });
+    shifts.forEach(function (shift) {
+      var loc = shift.location && shift.location.trim();
+      if (loc && names.indexOf(loc) === -1) names.push(loc);
+    });
+    var hasNone = shifts.some(function (s) { return !(s.location && s.location.trim()); });
+    function chip(val, label) {
+      var sel = analyseVenue === val;
+      return '<button type="button" class="chip' + (sel ? " is-selected" : "") +
+        '" data-venue-filter="' + escapeHtml(val) + '" aria-pressed="' + sel + '">' + escapeHtml(label) + "</button>";
+    }
+    wrap.innerHTML = chip("", "Alle Läden") + names.map(function (name) { return chip(name, name); }).join("") +
+      (hasNone ? chip("__none", "Ohne Ort") : "");
+  }
+  $("venueFilter").addEventListener("click", function (event) {
+    var chipBtn = event.target.closest("[data-venue-filter]");
+    if (!chipBtn) return;
+    analyseVenue = chipBtn.getAttribute("data-venue-filter");
+    renderAnalytics();
+  });
+  function renderVenueCompare() {
+    var el = $("venueCompare");
+    if (!el) return;
+    var rows = venueStats(shifts, analyticsMonth.getFullYear(), analyticsMonth.getMonth());
+    if (!rows.length) { el.innerHTML = '<p class="inline-hint">Keine Schichten in diesem Monat.</p>'; return; }
+    el.innerHTML = rows.map(function (row) {
+      var venue = venues.filter(function (v) { return v.name === row.location; })[0];
+      var filtered = analyseVenue === row.location || (analyseVenue === "__none" && row.location === "Ohne Ort");
+      var perHour = row.perHourCents === null ? "–" : fmtEUR(row.perHourCents) + "/h";
+      var quote = row.quotePercent === null ? "–" : fmtPercent1(row.quotePercent);
+      return '<div class="cat-row venue-compare-row' + (filtered ? " is-filtered" : "") + '">' +
+        '<span class="cat-dot" style="background:' + escapeHtml(venue ? venue.color : "#8A8D93") + '"></span>' +
+        '<span class="venue-compare-main"><span class="cat-row-label">' + escapeHtml(row.location) +
+        " · " + row.count + "×</span>" +
+        '<span class="venue-compare-sub">Ø ' + escapeHtml(perHour) + " · TG-Quote " + escapeHtml(quote) + "</span></span>" +
+        '<strong class="data-value">' + escapeHtml(fmtEUR(row.totalCents)) + "</strong></div>";
+    }).join("");
+  }
+
   function renderAnalytics(granularity) {
     var monthDate = analyticsMonth;
     var year = monthDate.getFullYear(), monthIndex = monthDate.getMonth();
-    var month = breakdownMonth(shifts, year, monthIndex);
+    var aShifts = analyseShifts();
+    var month = breakdownMonth(aShifts, year, monthIndex);
     var previousDate = addMonths(monthDate, -1);
-    var previous = breakdownMonth(shifts, previousDate.getFullYear(), previousDate.getMonth());
+    var previous = breakdownMonth(aShifts, previousDate.getFullYear(), previousDate.getMonth());
     document.getElementById("analyticsMonthTitle").textContent = monthLabel(monthKeyOf(monthDate));
-    document.getElementById("analyticsEmpty").hidden = shifts.length > 0;
-    document.getElementById("analyticsContent").hidden = shifts.length === 0;
+    document.getElementById("analyticsEmpty").hidden = aShifts.length > 0;
+    document.getElementById("analyticsContent").hidden = aShifts.length === 0;
+    renderVenueFilter();
     renderCalendar(monthDate);
+    renderVenueCompare();
     renderBreakdown(month, previous);
     renderChartC1(monthDate);
     renderChartC2(monthDate);
@@ -1898,6 +1974,7 @@ function init() {
     renderTemplatesSettings();
     renderWrapped();
     renderTemplateShortcuts();
+    renderStartPresets();
     renderAnalytics(granularity || currentHoursGranularity());
     maybeShowOnboarding();
   }
@@ -2173,9 +2250,85 @@ function init() {
     return pad2(Math.floor(sec / 3600)) + ":" + pad2(Math.floor((sec % 3600) / 60)) + ":" + pad2(sec % 60);
   }
   var clockPop = false;
+  var selectedStartPreset = null;
+  function mostRecentOccurrence(minutes) {
+    var d = new Date();
+    d.setHours(Math.floor(minutes / 60), minutes % 60, 0, 0);
+    if (d.getTime() > Date.now() + 30 * 60000) d.setDate(d.getDate() - 1);
+    return d;
+  }
+  function getSelectedStartDate() {
+    var preset = selectedStartPreset;
+    if (preset && preset.type === "relative") return new Date(Date.now() - preset.minutesAgo * 60000);
+    var tpl = null;
+    if (preset && preset.type === "template") {
+      tpl = shiftTemplates.filter(function (t) { return t.id === preset.templateId; })[0] || null;
+    }
+    if (!tpl) tpl = suggestTemplate();
+    return tpl ? mostRecentOccurrence(tpl.startMinutes) : new Date();
+  }
+  function presetLabelText() {
+    var preset = selectedStartPreset;
+    if (!preset) return null;
+    var d = getSelectedStartDate();
+    if (preset.type === "relative") {
+      return preset.minutesAgo === 0 ? "Start: jetzt" :
+        "Start: vor " + (preset.minutesAgo / 60) + " Std. (" + fmtTimeDE(d) + " Uhr)";
+    }
+    var tpl = shiftTemplates.filter(function (t) { return t.id === preset.templateId; })[0];
+    return "Start: " + fmtDateDE(d) + " · " + fmtTimeDE(d) + " Uhr" + (tpl ? " · " + tpl.label : "");
+  }
+  function renderStartPresets() {
+    var wrap = $("startPresets");
+    if (!wrap) return;
+    if (activeShift) { wrap.hidden = true; wrap.innerHTML = ""; return; }
+    wrap.hidden = false;
+    var hadPreset = !!selectedStartPreset;
+    if (!selectedStartPreset) {
+      var suggested = suggestTemplate();
+      selectedStartPreset = suggested ? { type: "template", templateId: suggested.id } : { type: "relative", minutesAgo: 0 };
+    }
+    var label = '<p class="start-presets-label">Startzeit wählen</p>';
+    if (shiftTemplates.length) {
+      wrap.innerHTML = label + '<div class="start-presets-row">' + shiftTemplates.map(function (tpl) {
+        var venue = tpl.venueId ? venueById(tpl.venueId) : null;
+        var sel = selectedStartPreset.type === "template" && selectedStartPreset.templateId === tpl.id;
+        return '<button type="button" class="start-preset' + (sel ? " is-selected" : "") +
+          '" data-start-tpl="' + escapeHtml(tpl.id) + '" aria-pressed="' + sel + '">' +
+          '<span class="start-preset-label">' + escapeHtml(tpl.label) + "</span>" +
+          '<span class="start-preset-sub">heute ' + minutesLabel(tpl.startMinutes) +
+          (venue ? " · " + escapeHtml(venue.name) : "") + "</span></button>";
+      }).join("") + "</div>";
+    } else {
+      wrap.innerHTML = label + '<div class="start-presets-row">' + [0, 60, 120].map(function (minutesAgo) {
+        var sel = selectedStartPreset.type === "relative" && selectedStartPreset.minutesAgo === minutesAgo;
+        var txt = minutesAgo === 0 ? "Jetzt" : "−" + (minutesAgo / 60) + " Std.";
+        return '<button type="button" class="start-preset start-preset--rel' + (sel ? " is-selected" : "") +
+          '" data-start-rel="' + minutesAgo + '" aria-pressed="' + sel + '">' +
+          '<span class="start-preset-label">' + txt + "</span></button>";
+      }).join("") + "</div>";
+    }
+    if (!hadPreset) renderClockCard();
+  }
+  $("startPresets").addEventListener("click", function (event) {
+    var tplBtn = event.target.closest("[data-start-tpl]");
+    if (tplBtn) {
+      selectedStartPreset = { type: "template", templateId: tplBtn.getAttribute("data-start-tpl") };
+      renderStartPresets();
+      renderClockCard();
+      return;
+    }
+    var relBtn = event.target.closest("[data-start-rel]");
+    if (relBtn) {
+      selectedStartPreset = { type: "relative", minutesAgo: Number(relBtn.getAttribute("data-start-rel")) };
+      renderStartPresets();
+      renderClockCard();
+    }
+  });
   var clockDiscardArmed = false;
-  function startClockIn() {
-    activeShift = { startedAt: roundClockTime(new Date()).toISOString(), venueId: null, templateId: null, location: null };
+  function startClockIn(whenDate) {
+    var when = whenDate ? new Date(whenDate.getTime()) : new Date();
+    activeShift = { startedAt: roundClockTime(when).toISOString(), venueId: null, templateId: null, location: null };
     saveActiveShiftLocal(activeShift);
     if (remoteMode) {
       remoteRequest("PUT", "api/active-shift", cloneValue(activeShift)).catch(function (error) { remoteReport(error); });
@@ -2209,6 +2362,16 @@ function init() {
   function renderClockCard() {
     var card = $("clockCard");
     if (!card) return;
+    var todayLine = $("clockTodayLine");
+    if (todayLine) {
+      var recordsNow = tipRecords(shifts, new Date());
+      var todayKey2 = dateInputValue(new Date());
+      var todayTip = shifts.filter(function (s) { return dateInputValue(new Date(s.start)) === todayKey2; })
+        .reduce(function (sum, s) { return sum + calcShift(s).tipCents; }, 0);
+      todayLine.textContent = "Heute: " + fmtEUR(todayTip) + " TG" +
+        (recordsNow.currentStreakDays > 0 ? " · 🔥 " + recordsNow.currentStreakDays +
+          (recordsNow.currentStreakDays === 1 ? " Tag" : " Tage") + " Serie" : "");
+    }
     var popClass = clockPop ? " clock-pop" : "";
     clockPop = false;
     if (!activeShift) {
@@ -2216,7 +2379,7 @@ function init() {
         '<button type="button" class="clock-round is-idle' + popClass + '" id="clockToggleBtn" aria-label="Einstempeln">' +
         '<svg class="clock-round-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>' +
         '<span class="clock-round-label">Einstempeln</span></button>' +
-        '<p class="clock-hint">Tippen, wenn die Schicht startet – den Rest fragst du beim Ausstempeln ab.</p></div>';
+        '<p class="clock-hint">' + escapeHtml(presetLabelText() || "Tippen, wenn die Schicht startet – den Rest fragst du beim Ausstempeln ab.") + "</p></div>";
       return;
     }
     var started = new Date(activeShift.startedAt);
@@ -2248,7 +2411,7 @@ function init() {
     var wasRunning = !!activeShift;
     setTimeout(function () {
       if (wasRunning) clockOutToWizard();
-      else { clockPop = true; startClockIn(); }
+      else { clockPop = true; startClockIn(getSelectedStartDate()); }
     }, 200);
   });
   setInterval(function () {

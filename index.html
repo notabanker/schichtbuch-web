@@ -30,10 +30,16 @@
   </header>
 
   <main id="main">
-    <h1 class="page-title" id="viewTitle">Übersicht</h1>
-    <!-- Übersicht -->
-    <section class="view is-active" data-view="uebersicht" aria-label="Übersicht">
+    <h1 class="page-title" id="viewTitle">Start</h1>
+    <!-- Start: Stempeln als erste Seite nach dem Öffnen -->
+    <section class="view is-active" data-view="start" aria-label="Start">
       <div class="card clock-card" id="clockCard"></div>
+      <div class="start-presets" id="startPresets"></div>
+      <p class="clock-todayline" id="clockTodayLine"></p>
+    </section>
+
+    <!-- Übersicht -->
+    <section class="view" data-view="uebersicht" aria-label="Übersicht">
       <div class="template-shortcuts" id="templateShortcuts" hidden></div>
       <div class="month-nav" aria-label="Monat wechseln">
         <button type="button" class="month-step" id="dashPrev" aria-label="Vorheriger Monat">‹</button>
@@ -116,12 +122,17 @@
         <button type="button" class="month-step" id="anaNext" aria-label="Nächster Monat">›</button>
       </div>
 
+      <div class="venue-filter" id="venueFilter" role="group" aria-label="Arbeitsort filtern"></div>
+
       <h2 class="section-title">Kalender</h2>
       <div class="card cal-card">
         <div class="cal-weekdays" aria-hidden="true"><span>Mo</span><span>Di</span><span>Mi</span><span>Do</span><span>Fr</span><span>Sa</span><span>So</span></div>
         <div class="cal-grid" id="calGrid"></div>
         <p class="cal-legend">Zahl = Trinkgeld am Tag · 🔥 = bester Tag des Monats</p>
       </div>
+
+      <h2 class="section-title">Vergleich pro Arbeitsort</h2>
+      <div class="card" id="venueCompare"></div>
 
       <div id="analyticsEmpty">
         <div class="empty-state">
@@ -299,7 +310,11 @@
 
   <!-- Tab-Leiste (iOS-Stil) -->
   <nav class="tab-bar" aria-label="Hauptnavigation">
-    <button type="button" class="tab is-active" data-tab="uebersicht" aria-selected="true">
+    <button type="button" class="tab is-active" data-tab="start" aria-selected="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/></svg>
+      <span>Start</span>
+    </button>
+    <button type="button" class="tab" data-tab="uebersicht" aria-selected="false">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 9v11h11V9"/></svg>
       <span>Übersicht</span>
     </button>
@@ -317,7 +332,7 @@
     </button>
     <button type="button" class="tab" data-tab="einstellungen" aria-selected="false">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>
-      <span>Einstellungen</span>
+      <span>Optionen</span>
     </button>
   </nav>
 
