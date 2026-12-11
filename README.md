@@ -1,9 +1,10 @@
-# Schichtbuch Web (PWA · LocalStorage oder PostgreSQL)
+# TipsyLedger Web (PWA · LocalStorage oder PostgreSQL)
 
-Offline-fähige, installierbare Schichtbuch-App, kein Build und keine Framework-
-Abhängigkeiten. Liquid-Glass-Design: Pearl-Weiß/Tief-Ink mit Aurora-Glows,
-transluzente Glas-Karten und schwebende Tab-Pille, Tintenblau + Gold,
-Hero-Kennzahl „Übrig“, eigenes Logo (`web/icons/logo.svg` → PWA-Icons).
+Offline-fähige, installierbare TipsyLedger-App, kein Build und keine Framework-
+Abhängigkeiten. Liquid-Glass-Design in Pflaume + Kupfer (Pearl-Papier bzw.
+tiefes Pflaumen-Schwarz, Aurora-Glows, transluzente Glas-Karten,
+schwebende Tab-Pille), Hero „Gehalt zu Trinkgeld“, eigenes Logo
+(`web/icons/logo.svg` → PWA-Icons).
 
 ## Zwei Betriebsarten
 
@@ -15,7 +16,7 @@ python3 -m http.server 8791
 # http://localhost:8791
 ```
 
-Ohne Schichtbuch-Server werden Daten lokal im Browser (`localStorage`)
+Ohne TipsyLedger-Server werden Daten lokal im Browser (`localStorage`)
 gespeichert. Die veröffentlichte GitHub-Pages-Version arbeitet in diesem
 LocalStorage-only-Modus. Kein Server, kein Konto, kein Tracking.
 
@@ -107,7 +108,7 @@ Safari-Browser-Freigabe.
 | Datei | Zweck |
 |---|---|
 | `index.html`, `styles.css`, `app.js` | App + Analytics |
-| `sw.js` | Network-first + Offline-Cache, API niemals cachen, Cache `schichtbuch-web-v11-liquid-glass` |
+| `sw.js` | Network-first + Offline-Cache, API niemals cachen, Cache `tipsyledger-web-v12` |
 | `manifest.webmanifest`, `icons/` | Installation + Icons |
 | `tests.js` | Node-Regressionstests |
 | `docs/V2-PLAN.md` | V2-Plan / Nicht-Ziele |

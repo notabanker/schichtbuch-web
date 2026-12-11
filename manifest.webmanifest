@@ -1,13 +1,13 @@
 {
-  "name": "Schichtbuch",
-  "short_name": "Schichtbuch",
-  "description": "Arbeitsschichten und Trinkgeld lokal erfassen – offline, installierbar, ohne Konto.",
+  "name": "TipsyLedger",
+  "short_name": "TipsyLedger",
+  "description": "Schichten, Trinkgeld und Ausgaben erfassen – offline, installierbar, ohne Konto.",
   "lang": "de",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#E9ECEF",
-  "theme_color": "#122E4A",
+  "background_color": "#F2EBEE",
+  "theme_color": "#5B2A4A",
   "icons": [
     {
       "src": "icons/icon-192.png",

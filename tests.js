@@ -88,7 +88,7 @@ const monthCsv = m.csvExportMonth([t2,january],2026,2);
 ok('A9 nur Monat', !monthCsv.includes('02.01.2027') && monthCsv.includes('15.03.2026'));
 eq('A9 Format bleibt', monthCsv.charCodeAt(0),0xFEFF);
 /* Null-Monate und aktueller Monat */
-eq('Monatssumme leer',m.breakdownMonth([],2026,2), {count:0,workDays:0,netMinutes:0,baseCents:0,tipCashCents:0,tipCardCents:0,tipCents:0,totalCents:0,effectiveHourlyCents:null,tipQuotaPercent:null,avgTipPerShiftCents:null,avgTotalPerShiftCents:null,tipKnownCount:0,tipUnknownCount:0,knownTotalCents:0});
+eq('Monatssumme leer',m.breakdownMonth([],2026,2), {count:0,workDays:0,netMinutes:0,baseCents:0,tipCashCents:0,tipCardCents:0,tipCents:0,totalCents:0,effectiveHourlyCents:null,tipQuotaPercent:null,avgTipPerShiftCents:null,avgTotalPerShiftCents:null,tipKnownCount:0,tipUnknownCount:0,knownTotalCents:0,knownBaseCents:0});
 /* Schicht am Monatsübergang zählt nach start */
 const overnightValid = shift({start:m.localDateTime('2026-03-31','22:00',0).toISOString(),end:m.localDateTime('2026-04-01','04:00',0).toISOString()});
 eq('Monatsübergang nach Start',m.breakdownMonth([overnightValid],2026,2).count,1);
@@ -204,6 +204,27 @@ eq('U4 nur unbekannt: Quote null', uAll.tipQuotaPercent, null);
 eq('U4 nur unbekannt: Ø TG null', uAll.avgTipPerShiftCents, null);
 eq('U5 validateRecord tipUnknown String', m.validateRecord(shift({ tipUnknown: 'ja' })), 'Trinkgeld unbekannt ist ungültig.');
 eq('U5 validateRecord tipUnknown true ok', m.validateRecord(shift({ tipUnknown: true })), null);
+
+
+/* Eigene Kategorien (K1–K4) + knownBaseCents für den Gehalt/TG-Split */
+const customCats = [
+  { id: 'c1', key: 'kaffee', label: 'Kaffee', color: '#C2703D' },
+  { id: 'c2', key: 'essen', label: 'Essen', color: '#C9432E' }
+];
+const customList = [expense({ id: 'k1', date: '2026-03-03', category: 'kaffee', amount: '3.50' }),
+  expense({ id: 'k2', date: '2026-03-04', category: 'kaffee', amount: '2.50' }),
+  expense({ id: 'k3', date: '2026-03-05', category: 'essen', amount: '10.00' })];
+const customTotals = m.expenseTotals(customList, 2026, 2, customCats);
+eq('K1 eigene Kategorie summiert', customTotals.byCategory.find(r => r.key === 'kaffee'),
+  { key: 'kaffee', label: 'Kaffee', cents: 600, count: 2, color: '#C2703D' });
+eq('K1 unbekannte Kategorie ignoriert', m.expenseTotals(customList, 2026, 2).totalCents, 1000);
+eq('K2 validate mit eigener Liste ok', m.validateExpense(expense({ category: 'kaffee' }), customCats), null);
+eq('K2 validate ohne Liste abgelehnt', m.validateExpense(expense({ category: 'kaffee' })), 'Unbekannte Kategorie.');
+const catBackup = m.makeBackup([], backupSettings, customList, customCats);
+const catRound = m.parseBackup(JSON.stringify(catBackup));
+eq('K3 Backup-Kategorien Roundtrip', catRound.categories.map(c => c.key), ['kaffee', 'essen']);
+eq('K3 Backup-Ausgaben mit eigener Kategorie ok', catRound.expenses.length, 3);
+eq('K4 knownBaseCents nur bekannte', m.breakdownMonth([uKnown, uUnknown], 2026, 2).knownBaseCents, 2000);
 
 console.log('---');
 console.log(`${checks-failures}/${checks} bestanden`);

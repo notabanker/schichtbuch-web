@@ -3,16 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Schichtbuch</title>
-  <meta name="description" content="Arbeitsschichten und Trinkgeld lokal erfassen – offline, installierbar, ohne Konto.">
+  <title>TipsyLedger</title>
+  <meta name="description" content="Schichten, Trinkgeld und Ausgaben erfassen – offline, installierbar, ohne Konto.">
   <!-- Installierbar / PWA + iOS-Home-Screen -->
   <link rel="manifest" href="manifest.webmanifest">
-  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#E9ECEF">
-  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#060A11">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F2EBEE">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#120A14">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Schichtbuch">
+  <meta name="apple-mobile-web-app-title" content="TipsyLedger">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="icon" type="image/svg+xml" href="icons/logo.svg">
   <link rel="icon" type="image/png" href="icons/icon-192.png">
@@ -22,7 +22,7 @@
   <header class="app-bar">
     <div class="brand">
       <img class="brand-mark" src="icons/logo.svg" alt="" width="32" height="32">
-      <span class="brand-name">Schichtbuch</span>
+      <span class="brand-name">TipsyLedger</span>
       <button type="button" class="privacy-toggle" id="privacyToggleBtn" aria-pressed="false" aria-label="Beträge verstecken">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg>
       </button>
@@ -184,6 +184,16 @@
       <p class="form-error" id="settingsError" role="alert" hidden></p>
       <button type="button" class="button button--prominent button--block" id="saveSettingsBtn">Einstellungen speichern</button>
 
+      <h2 class="section-title">Ausgaben-Kategorien</h2>
+      <div class="card">
+        <div id="categoryList"></div>
+        <label class="form-row" for="catLabel"><span>Name</span><input id="catLabel" type="text" placeholder="z. B. Kaffee" autocomplete="off"></label>
+        <div class="form-row form-row--last"><span>Farbe</span><div class="swatch-group" id="catColors" role="group" aria-label="Farbe wählen"></div></div>
+      </div>
+      <p class="form-error" id="categoryError" role="alert" hidden></p>
+      <button type="button" class="button button--prominent button--block" id="saveCategoryBtn">Kategorie hinzufügen</button>
+      <button type="button" class="button button--ghost button--block" id="cancelCategoryEditBtn" hidden>Bearbeiten abbrechen</button>
+
       <h2 class="section-title">Export &amp; Backup</h2>
       <div class="card">
         <button type="button" class="row-button" id="exportCsvBtn">
@@ -316,13 +326,7 @@
         <label class="form-row form-row--last" for="eShift"><span>Schicht</span><select id="eShift" aria-label="Zugehörige Schicht"><option value="">Keine Schicht</option></select></label>
       </div>
       <p class="card-note chip-note">Kategorie</p>
-      <div class="chip-group" id="expenseCategories" role="group" aria-label="Kategorie">
-        <button type="button" class="chip" data-category="weed" aria-pressed="false">Weed</button>
-        <button type="button" class="chip" data-category="koks" aria-pressed="false">Koks</button>
-        <button type="button" class="chip" data-category="zigaretten" aria-pressed="false">Zigaretten</button>
-        <button type="button" class="chip is-selected" data-category="essen" aria-pressed="true">Essen</button>
-        <button type="button" class="chip" data-category="sonstiges" aria-pressed="false">Sonstiges</button>
-      </div>
+      <div class="chip-group" id="expenseCategories" role="group" aria-label="Kategorie"></div>
       <div class="card sheet-card">
         <label class="form-row form-row--last" for="eNote"><span>Notiz</span><input id="eNote" type="text" placeholder="optional" autocomplete="off"></label>
       </div>

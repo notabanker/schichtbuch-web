@@ -1,29 +1,29 @@
-/* Schichtbuch Web – Liquid Glass:
-   Pearl-Weiß (hell) bzw. tiefes Ink (dunkel) mit subtilen Aurora-Glows als
-   Bühne; Karten/Bars transluzent mit Blur+Saturation, specularer Oberkante
-   und weichem Schatten. Markenblau (Logo) + Gold nur für Geld-Positives.
-   Fallback bei prefers-reduced-transparency: solide Flächen, kein Blur. */
+/* TipsyLedger Web – Liquid Glass in Pflaume + Kupfer:
+   Muted-Plum-Pearl (hell) bzw. tiefes Pflaumen-Schwarz (dunkel) mit subtilen
+   Aurora-Glows als Bühne; Karten/Bars transluzent mit Blur+Saturation,
+   specularer Oberkante und weichem Schatten. Kupfer nur für Trinkgeld/
+   Geld-Positives. Fallback bei prefers-reduced-transparency: solide Flächen. */
 :root {
   color-scheme: light dark;
-  --bg: #E9ECEF;
+  --bg: #F2EBEE;
   --card: #FFFFFF;
   --glass-bg: rgba(255, 255, 255, 0.58);
   --glass-border: rgba(255, 255, 255, 0.65);
   --glass-hi: rgba(255, 255, 255, 0.85);
   --glass-sheet: rgba(255, 255, 255, 0.74);
-  --glow-a: rgba(63, 110, 180, 0.18);
-  --glow-b: rgba(217, 164, 65, 0.16);
-  --glow-c: rgba(94, 168, 150, 0.10);
-  --brand-hi: #20507F;
+  --glow-a: rgba(122, 63, 110, 0.17);
+  --glow-b: rgba(194, 109, 61, 0.18);
+  --glow-c: rgba(96, 80, 150, 0.10);
+  --brand-hi: #74355E;
   --label: #141A22;
   --secondary-label: rgba(20, 26, 34, 0.58);
   --separator: rgba(20, 26, 34, 0.10);
   --track: rgba(20, 26, 34, 0.07);
-  --brand: #14304F;
-  --brand-pressed: #0E243C;
-  --accent: #14304F;
-  --gold: #8A6410;
-  --gold-fill: #D9A441;
+  --brand: #5B2A4A;
+  --brand-pressed: #47203B;
+  --accent: #5B2A4A;
+  --gold: #8C4A24;
+  --gold-fill: #C2703D;
   --red: #C4261D;
   --green: #1E7A34;
   --hero-bg: #122E4A;
@@ -32,32 +32,32 @@
   --material: rgba(255, 255, 255, 0.44);
   --shadow-card: inset 0 1px 0 var(--glass-hi), 0 1px 2px rgba(16, 24, 40, 0.05), 0 10px 28px rgba(16, 24, 40, 0.08);
   --shadow-sheet: 0 -12px 40px rgba(10, 18, 30, 0.22);
-  --shadow-fab: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 12px 28px rgba(18, 46, 74, 0.34);
+  --shadow-fab: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 12px 28px rgba(70, 26, 58, 0.34);
   --spring: cubic-bezier(0.32, 0.72, 0, 1);
   --tabbar-h: calc(84px + env(safe-area-inset-bottom, 0px));
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #060A11;
-    --card: #141B26;
+    --bg: #120A14;
+    --card: #1E1424;
     --glass-bg: rgba(255, 255, 255, 0.08);
     --glass-border: rgba(255, 255, 255, 0.15);
     --glass-hi: rgba(255, 255, 255, 0.14);
     --glass-sheet: rgba(19, 27, 39, 0.78);
-    --glow-a: rgba(46, 96, 170, 0.30);
-    --glow-b: rgba(217, 164, 65, 0.13);
-    --glow-c: rgba(64, 140, 128, 0.12);
-    --brand-hi: #3B6EA3;
+    --glow-a: rgba(140, 70, 120, 0.28);
+    --glow-b: rgba(212, 120, 70, 0.14);
+    --glow-c: rgba(100, 80, 160, 0.12);
+    --brand-hi: #91507A;
     --label: #F2F5F8;
     --secondary-label: rgba(242, 245, 248, 0.62);
     --separator: rgba(242, 245, 248, 0.12);
     --track: rgba(242, 245, 248, 0.09);
-    --brand: #2C5984;
-    --brand-pressed: #224A6E;
-    --accent: #93BCE6;
-    --gold: #E3B95E;
-    --gold-fill: #D9A441;
+    --brand: #7A3A63;
+    --brand-pressed: #653152;
+    --accent: #C98AB4;
+    --gold: #D98E5F;
+    --gold-fill: #C2703D;
     --red: #FF8A80;
     --green: #6FD598;
     --hero-bg: #16283F;
@@ -212,11 +212,11 @@ main {
 }
 .kpi-card--hero {
   grid-column: 1 / -1;
-  background: linear-gradient(135deg, rgba(38, 77, 124, 0.90), rgba(15, 34, 58, 0.88));
+  background: linear-gradient(135deg, rgba(112, 52, 94, 0.92), rgba(48, 22, 44, 0.90));
   -webkit-backdrop-filter: blur(20px) saturate(160%);
   backdrop-filter: blur(20px) saturate(160%);
   border: 1px solid rgba(255, 255, 255, 0.22);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 14px 34px rgba(10, 26, 44, 0.30);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 14px 34px rgba(40, 14, 34, 0.32);
   border-radius: 20px;
   padding: 20px 20px 16px;
   min-height: 0;
@@ -454,7 +454,7 @@ main {
 .forecast-title { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
 .forecast-badge {
   font-size: 11px; font-weight: 700; color: var(--gold);
-  background: rgba(217, 164, 65, 0.18);
+  background: rgba(194, 109, 61, 0.20);
   padding: 3px 9px; border-radius: 999px; white-space: nowrap;
 }
 .forecast-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
@@ -622,7 +622,7 @@ main {
 .button--prominent {
   background: linear-gradient(180deg, var(--brand-hi), var(--brand));
   border: 1px solid rgba(255, 255, 255, 0.28);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.30), 0 8px 20px rgba(18, 46, 74, 0.25);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.30), 0 8px 20px rgba(70, 26, 58, 0.28);
   color: #FFFFFF;
 }
 .button--prominent:active { background: var(--brand-pressed); }
@@ -714,7 +714,7 @@ main {
   -webkit-backdrop-filter: blur(24px) saturate(180%);
   backdrop-filter: blur(24px) saturate(180%);
   border: 1px solid var(--glass-border);
-  box-shadow: var(--shadow-card), 0 16px 36px rgba(10, 20, 36, 0.18);
+  box-shadow: var(--shadow-card), 0 16px 36px rgba(40, 14, 34, 0.18);
 }
 .tab {
   flex: 1;
@@ -904,7 +904,7 @@ main {
 .chip.is-selected {
   background: linear-gradient(180deg, var(--brand-hi), var(--brand));
   border-color: rgba(255, 255, 255, 0.30);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.30), 0 6px 16px rgba(18, 46, 74, 0.25);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.30), 0 6px 16px rgba(70, 26, 58, 0.28);
   color: #FFFFFF; font-weight: 650;
 }
 .chip:active { transform: scale(0.95); }
@@ -950,3 +950,24 @@ main {
     backdrop-filter: none;
   }
 }
+
+/* Kategorien + Gehalt/TG-Split */
+.cat-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 7px; flex-shrink: 0; }
+.cat-row { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 8px 6px 16px; border-bottom: 0.5px solid var(--separator); }
+.cat-row .cat-dot { margin-right: 0; }
+.cat-row-label { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cat-row-btn { min-height: 40px; padding: 8px 10px; font-size: 13px; font-weight: 700; color: var(--accent); border-radius: 10px; }
+.cat-row-btn--danger { color: var(--red); }
+.cat-row-btn--danger.is-armed { background: var(--red); color: #FFFFFF; }
+.swatch-group { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; width: 58%; }
+.swatch { width: 32px; height: 32px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.5); flex-shrink: 0; }
+.swatch.is-selected { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--label); }
+.split-bar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: rgba(255, 255, 255, 0.18); margin-top: 12px; }
+.split-base { background: rgba(245, 239, 227, 0.92); height: 100%; }
+.split-tip { background: var(--gold-fill); height: 100%; }
+.split-legend { display: flex; gap: 18px; margin-top: 9px; font-size: 12.5px; color: var(--on-hero-dim); font-variant-numeric: tabular-nums; }
+.split-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+.split-dot--base { background: rgba(245, 239, 227, 0.92); }
+.split-dot--tip { background: var(--gold-fill); }
+.hero-split-of { font-size: 15px; font-weight: 600; color: var(--on-hero-dim); }
+.button--ghost { background: var(--glass-bg); border: 1px solid var(--glass-border); color: var(--accent); }

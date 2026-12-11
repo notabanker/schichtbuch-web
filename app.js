@@ -165,7 +165,7 @@ function breakdownMonth(shifts, year, monthIndex) {
     baseCents: 0, tipCashCents: 0, tipCardCents: 0, tipCents: 0, totalCents: 0,
     effectiveHourlyCents: null, tipQuotaPercent: null,
     avgTipPerShiftCents: null, avgTotalPerShiftCents: null,
-    tipKnownCount: 0, tipUnknownCount: 0, knownTotalCents: 0
+    tipKnownCount: 0, tipUnknownCount: 0, knownTotalCents: 0, knownBaseCents: 0
   };
   var workDays = {};
   selected.forEach(function (shift) {
@@ -180,7 +180,7 @@ function breakdownMonth(shifts, year, monthIndex) {
     result.tipCents += calc.tipCents;
     result.totalCents += calc.totalCents;
     if (shift.tipUnknown) result.tipUnknownCount += 1;
-    else { result.tipKnownCount += 1; result.knownTotalCents += calc.totalCents; }
+    else { result.tipKnownCount += 1; result.knownTotalCents += calc.totalCents; result.knownBaseCents += calc.baseCents; }
   });
   result.workDays = Object.keys(workDays).length;
   if (result.netMinutes > 0) result.effectiveHourlyCents = Math.round(result.totalCents * 60 / result.netMinutes);
@@ -444,20 +444,29 @@ var EXPENSE_CATEGORIES = [
   { key: "sonstiges", label: "Sonstiges" }
 ];
 var EXPENSE_CATEGORY_KEYS = EXPENSE_CATEGORIES.map(function (cat) { return cat.key; });
-
-function expenseCategoryLabel(key) {
-  for (var i = 0; i < EXPENSE_CATEGORIES.length; i++) {
-    if (EXPENSE_CATEGORIES[i].key === key) return EXPENSE_CATEGORIES[i].label;
-  }
-  return "Sonstiges";
+var EXPENSE_CATEGORY_COLORS = { weed: "#5F8F4E", koks: "#8E6FB8", zigaretten: "#C2703D", essen: "#C9432E", sonstiges: "#8A8D93" };
+var EXPENSE_COLOR_PRESETS = ["#5F8F4E", "#8E6FB8", "#C2703D", "#C9432E", "#3E7CB1", "#B98A2E", "#4E9A8F", "#A65A7C", "#8A8D93"];
+function validCategoryColor(color) {
+  return /^#[0-9a-f]{6}$/i.test(color || "") ? color : "#8A8D93";
 }
 
-function validateExpense(expense) {
+function expenseCategoryLabel(key, categories) {
+  var lists = categories && categories.length ? [categories, EXPENSE_CATEGORIES] : [EXPENSE_CATEGORIES];
+  for (var l = 0; l < lists.length; l++) {
+    for (var i = 0; i < lists[l].length; i++) {
+      if (lists[l][i].key === key) return lists[l][i].label;
+    }
+  }
+  return categories && categories.length ? String(key) : "Sonstiges";
+}
+
+function validateExpense(expense, categories) {
   if (!expense || typeof expense !== "object") return "Die Ausgabe fehlt.";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(expense.date || "")) return "Das Datum ist ungültig.";
   var parsed = new Date(expense.date + "T12:00:00");
   if (isNaN(parsed.getTime()) || dateInputValue(parsed) !== expense.date) return "Das Datum ist ungültig.";
-  if (EXPENSE_CATEGORY_KEYS.indexOf(expense.category) === -1) return "Unbekannte Kategorie.";
+  var knownKeys = categories && categories.length ? categories.map(function (c) { return c.key; }) : EXPENSE_CATEGORY_KEYS;
+  if (knownKeys.indexOf(expense.category) === -1) return "Unbekannte Kategorie.";
   var amount = parseMoneyStrict(expense.amount);
   if (amount.invalid || amount.cents === null) return "Bitte einen gültigen Betrag eingeben.";
   if (amount.cents <= 0) return "Der Betrag muss größer als 0 sein.";
@@ -477,10 +486,13 @@ function expensesInMonth(expenses, year, monthIndex) {
     .sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
 }
 
-function expenseTotals(expenses, year, monthIndex) {
+function expenseTotals(expenses, year, monthIndex, categories) {
   var rows = expensesInMonth(expenses, year, monthIndex);
-  var byCategory = EXPENSE_CATEGORIES.map(function (cat) {
-    return { key: cat.key, label: cat.label, cents: 0, count: 0 };
+  var catList = categories && categories.length ? categories : EXPENSE_CATEGORIES;
+  var byCategory = catList.map(function (cat) {
+    var row = { key: cat.key, label: cat.label, cents: 0, count: 0 };
+    if (cat.color) row.color = cat.color;
+    return row;
   });
   var byKey = {};
   byCategory.forEach(function (row) { byKey[row.key] = row; });
@@ -498,12 +510,12 @@ function expenseTotals(expenses, year, monthIndex) {
   return { totalCents: totalCents, count: count, byCategory: byCategory };
 }
 
-function csvExpenses(expenses) {
+function csvExpenses(expenses, categories) {
   var rows = expenses.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
   var lines = [["Datum", "Kategorie", "Betrag", "Notiz"]];
   rows.forEach(function (expense) {
     var displayDate = fmtDateDE(localDateTime(expense.date, "12:00", 0));
-    lines.push([displayDate, expenseCategoryLabel(expense.category), comma2String(centsOf(expense.amount)), expense.note || ""]);
+    lines.push([displayDate, expenseCategoryLabel(expense.category, categories), comma2String(centsOf(expense.amount)), expense.note || ""]);
   });
   return "\uFEFF" + lines.map(function (fields) {
     return fields.map(csvEscape).join(";");
@@ -566,14 +578,14 @@ function csvExport(shifts) {
   return "\uFEFF" + lines.join("\n") + "\n";
 }
 
-function makeBackup(shifts, settings, expenses) {
+function makeBackup(shifts, settings, expenses, categories) {
   var sorted = shifts.slice().sort(function (a, b) { return new Date(a.start) - new Date(b.start); });
   var sortedExpenses = (expenses || []).slice().sort(function (a, b) {
     return a.date < b.date ? -1 : a.date > b.date ? 1 : 0;
   });
-  return {
+  var backup = {
     formatVersion: 1,
-    app: "Schichtbuch",
+    app: "TipsyLedger",
     exportedAt: new Date().toISOString(),
     settings: {
       defaultHourlyWage: settings.defaultHourlyWage || null,
@@ -585,6 +597,8 @@ function makeBackup(shifts, settings, expenses) {
     shifts: sorted,
     expenses: sortedExpenses
   };
+  if (categories) backup.categories = categories;
+  return backup;
 }
 
 function parseBackup(text) {
@@ -600,10 +614,21 @@ function parseBackup(text) {
     if (error) throw new Error("Schicht " + (index + 1) + " ist ungültig: " + error + " Nichts wurde importiert.");
     if (!shift.id) shift.id = newId();
   });
+  if (data.categories === undefined) data.categories = [];
+  if (!Array.isArray(data.categories)) throw new Error("Im Backup sind die Kategorien ungültig.");
+  data.categories.forEach(function (category, index) {
+    if (!category || typeof category !== "object" ||
+        !/^[a-z0-9][a-z0-9_-]{0,39}$/.test(category.key || "") ||
+        !String(category.label || "").trim()) {
+      throw new Error("Kategorie " + (index + 1) + " ist ungültig. Nichts wurde importiert.");
+    }
+    if (!category.id) category.id = newId();
+    category.color = validCategoryColor(category.color);
+  });
   if (data.expenses === undefined) data.expenses = [];
   if (!Array.isArray(data.expenses)) throw new Error("Im Backup sind die Ausgaben ungültig.");
   data.expenses.forEach(function (expense, index) {
-    var error = validateExpense(expense);
+    var error = validateExpense(expense, EXPENSE_CATEGORIES.concat(data.categories));
     if (error) throw new Error("Ausgabe " + (index + 1) + " ist ungültig: " + error + " Nichts wurde importiert.");
     if (!expense.id) expense.id = newId();
     if (!expense.shiftId) expense.shiftId = null;
@@ -640,6 +665,7 @@ function newId() {
 
 var SHIFTS_KEY = "schichtbuch.shifts.v1";
 var EXPENSES_KEY = "schichtbuch.expenses.v1";
+var CATEGORIES_KEY = "schichtbuch.expenseCategories.v1";
 var SETTINGS_KEY = "schichtbuch.settings.v1";
 var HIDE_AMOUNTS_KEY = "schichtbuch.hideAmounts.v1";
 var VIEW_TITLES = { uebersicht: "Übersicht", schichten: "Schichten", ausgaben: "Ausgaben", analyse: "Analyse", einstellungen: "Einstellungen" };
@@ -762,6 +788,40 @@ function saveExpenses(expenses) {
   localStorage.setItem(EXPENSES_KEY, JSON.stringify(expenses));
 }
 
+function defaultExpenseCategories() {
+  return EXPENSE_CATEGORIES.map(function (cat, i) {
+    return {
+      id: "00000000-0000-4000-8000-00000000000" + (i + 1),
+      key: cat.key, label: cat.label,
+      color: EXPENSE_CATEGORY_COLORS[cat.key] || "#8A8D93", updatedAt: null
+    };
+  });
+}
+function normalizeCategoryClient(cat) {
+  if (!cat || typeof cat !== "object") return null;
+  var key = String(cat.key || "").trim();
+  var label = String(cat.label || "").trim();
+  if (!/^[a-z0-9][a-z0-9_-]{0,39}$/.test(key) || !label) return null;
+  return {
+    id: cat.id || newId(), key: key, label: label,
+    color: validCategoryColor(cat.color), updatedAt: cat.updatedAt || null
+  };
+}
+function loadExpenseCategories() {
+  try {
+    var raw = localStorage.getItem(CATEGORIES_KEY);
+    var data = raw ? JSON.parse(raw) : null;
+    if (Array.isArray(data) && data.length) {
+      var cleaned = data.map(normalizeCategoryClient).filter(Boolean);
+      if (cleaned.length) return cleaned;
+    }
+  } catch (e) { /* Defaults unten */ }
+  return defaultExpenseCategories();
+}
+function saveExpenseCategoriesLocal(list) {
+  try { localStorage.setItem(CATEGORIES_KEY, JSON.stringify(list)); } catch (e) { /* nur RAM */ }
+}
+
 function loadShifts() {
   try {
     var raw = localStorage.getItem(SHIFTS_KEY);
@@ -818,6 +878,7 @@ if (typeof module !== "undefined" && module.exports) {
     dailyTotals: dailyTotals, highlights: highlights, csvExportMonth: csvExportMonth,
     shiftsInMonth: shiftsInMonth, monthFromKey: monthFromKey,
     validateExpense: validateExpense, expenseTotals: expenseTotals, expensesInMonth: expensesInMonth,
+    EXPENSE_COLOR_PRESETS: EXPENSE_COLOR_PRESETS, EXPENSE_CATEGORY_COLORS: EXPENSE_CATEGORY_COLORS,
     csvExpenses: csvExpenses, expenseCategoryLabel: expenseCategoryLabel,
     expenseMonthKey: expenseMonthKey, EXPENSE_CATEGORIES: EXPENSE_CATEGORIES
   };
@@ -831,6 +892,10 @@ function init() {
   consumeTokenFromLocation();
   var shifts = loadShifts();
   var expenses = loadExpenses();
+  var expenseCategories = loadExpenseCategories();
+  var editingCategoryId = null;
+  var selectedCatColor = EXPENSE_COLOR_PRESETS[0];
+  var armedCategoryDeleteId = null;
   var settings = loadSettings();
   setAmountsHidden(loadAmountsHidden());
   var dashboardMonth = monthStart(new Date());
@@ -890,7 +955,7 @@ function init() {
   }
 
   function expenseRowHtml(expense, insideShift) {
-    var label = expenseCategoryLabel(expense.category);
+    var label = expenseCategoryLabel(expense.category, expenseCategories);
     var amount = centsOf(expense.amount);
     var date = new Date(expense.date + "T12:00:00");
     var linkedShift = expense.shiftId ? shiftById(expense.shiftId) : null;
@@ -898,7 +963,8 @@ function init() {
       (linkedShift && !insideShift ? ", zur Schicht am " + fmtDateDE(new Date(linkedShift.start)) : "");
     return '<li><button type="button" class="shift-row" data-expense-id="' + escapeHtml(expense.id) +
       '" aria-label="' + escapeHtml(aria) + '">' +
-      '<span class="shift-row-main"><span class="shift-row-date">' + escapeHtml(label) + " · " + escapeHtml(fmtDateShortDE(date)) + "</span><br>" +
+      '<span class="shift-row-main"><span class="shift-row-date"><span class="cat-dot" style="background:' +
+      escapeHtml(categoryColor(expense.category)) + '"></span>' + escapeHtml(label) + " · " + escapeHtml(fmtDateShortDE(date)) + "</span><br>" +
       '<span class="shift-row-sub">' + escapeHtml(expense.note || "ohne Notiz") +
       (linkedShift && !insideShift ? " · Schicht " + escapeHtml(fmtDateShortDE(new Date(linkedShift.start))) : "") +
       '</span></span>' +
@@ -925,6 +991,22 @@ function init() {
       escapeHtml(formatter(Math.abs(comparison.absolute)) + percent) + "</span>";
   }
 
+  function heroSplitHtml(month) {
+    var quota = month.tipQuotaPercent;
+    if (quota === null || quota === undefined) {
+      return '<article class="kpi-card kpi-card--hero"><p class="kpi-label">Gehalt zu Trinkgeld</p>' +
+        '<p class="kpi-value">–</p><p class="forecast-band">Noch keine bekannten TG-Daten</p></article>';
+    }
+    var tipPct = Math.max(0, Math.min(100, quota));
+    var basePct = 100 - tipPct;
+    return '<article class="kpi-card kpi-card--hero"><p class="kpi-label">Gehalt zu Trinkgeld</p>' +
+      '<p class="kpi-value">' + escapeHtml(fmtPercent1(tipPct)) + ' <span class="hero-split-of">Trinkgeld</span></p>' +
+      '<div class="split-bar" aria-hidden="true"><span class="split-base" style="width:' + basePct.toFixed(1) + '%"></span>' +
+      '<span class="split-tip" style="width:' + tipPct.toFixed(1) + '%"></span></div>' +
+      '<p class="split-legend"><span><span class="split-dot split-dot--base"></span>Gehalt ' +
+      escapeHtml(fmtPercent1(basePct)) + '</span><span><span class="split-dot split-dot--tip"></span>Trinkgeld ' +
+      escapeHtml(fmtPercent1(tipPct)) + "</span></p></article>";
+  }
   function kpiTile(label, value, current, previous, formatter, variant) {
     var cls = "kpi-card" + (variant ? " " + variant : "");
     var comparison = comparisonHtml(current, previous, formatter);
@@ -1186,13 +1268,13 @@ function init() {
     var anyData = shiftsAnywhere || expenses.length > 0;
     document.getElementById("dashboardMonthTitle").textContent = monthLabel(monthKeyOf(monthDate));
     document.getElementById("kpiGrid").innerHTML = [
-      kpiTile("Übrig", fmtEUR(monthRemaining), monthRemaining, previousRemaining, fmtEUR,
-        "kpi-card--hero" + (monthRemaining < 0 ? " kpi-card--negative" : "")),
+      heroSplitHtml(month),
       kpiTile("Gesamtverdienst", fmtEUR(month.totalCents), month.totalCents, previous.totalCents, fmtEUR),
-      kpiTile("Ausgaben", fmtEUR(monthExpenses.totalCents), monthExpenses.totalCents, previousExpenses.totalCents, fmtEUR),
       kpiTile("Trinkgeld", fmtEUR(month.tipCents), month.tipCents, previous.tipCents, fmtEUR),
+      kpiTile("Ausgaben", fmtEUR(monthExpenses.totalCents), monthExpenses.totalCents, previousExpenses.totalCents, fmtEUR),
+      kpiTile("Übrig", fmtEUR(monthRemaining), monthRemaining, previousRemaining, fmtEUR),
       kpiTile("Stunden", fmtHours(month.netMinutes), month.netMinutes, previous.netMinutes, fmtHours),
-      kpiTile("Schichten", String(month.count), month.count, previous.count, function (v) { return String(Math.round(v)); }, "kpi-card--wide")
+      kpiTile("Schichten", String(month.count), month.count, previous.count, function (v) { return String(Math.round(v)); })
     ].join("");
     document.getElementById("dashboardEmpty").hidden = anyData;
     document.getElementById("dashboardMonthSection").hidden = !anyData;
@@ -1261,27 +1343,29 @@ function init() {
   function renderExpenses() {
     var monthDate = expensesMonth;
     var year = monthDate.getFullYear(), monthIndex = monthDate.getMonth();
-    var totals = expenseTotals(expenses, year, monthIndex);
+    var totals = expenseTotals(expenses, year, monthIndex, expenseCategories);
     var previousDate = addMonths(monthDate, -1);
-    var previous = expenseTotals(expenses, previousDate.getFullYear(), previousDate.getMonth());
+    var previous = expenseTotals(expenses, previousDate.getFullYear(), previousDate.getMonth(), expenseCategories);
     var income = breakdownMonth(shifts, year, monthIndex).totalCents;
     var remaining = income - totals.totalCents;
     document.getElementById("expensesMonthTitle").textContent = monthLabel(monthKeyOf(monthDate));
     document.getElementById("expenseKpis").innerHTML = [
-      kpiTile("Übrig", fmtEUR(remaining), remaining, previous.totalCents === null ? null : income - previous.totalCents, fmtEUR,
-        "kpi-card--hero" + (remaining < 0 ? " kpi-card--negative" : "")),
-      kpiTile("Ausgaben", fmtEUR(totals.totalCents), totals.totalCents, previous.totalCents, fmtEUR),
+      kpiTile("Aus der Kasse genommen", fmtEUR(totals.totalCents), totals.totalCents, previous.totalCents, fmtEUR, "kpi-card--hero"),
       kpiTile("Verdienst", fmtEUR(income), income, breakdownMonth(shifts, previousDate.getFullYear(), previousDate.getMonth()).totalCents, fmtEUR),
+      kpiTile("Übrig", fmtEUR(remaining), remaining, income - previous.totalCents, fmtEUR),
       kpiTile("Einträge", String(totals.count), totals.count, previous.count, function (v) { return String(Math.round(v)); }, "kpi-card--wide")
     ].join("");
 
     var max = Math.max.apply(null, totals.byCategory.map(function (row) { return row.cents; }).concat([1]));
     document.getElementById("expenseBreakdown").innerHTML = totals.byCategory.map(function (row) {
       var pct = row.cents > 0 ? Math.max(2, Math.round(row.cents / max * 100)) : 0;
-      return '<div class="data-block"><div class="data-row"><strong>' + escapeHtml(row.label) + '</strong>' +
+      var share = totals.totalCents > 0 ? Math.round(row.cents / totals.totalCents * 100) : 0;
+      var color = validCategoryColor(row.color || categoryColor(row.key));
+      return '<div class="data-block"><div class="data-row"><strong><span class="cat-dot" style="background:' + color + '"></span>' +
+        escapeHtml(row.label) + '</strong>' +
         '<strong class="data-value">' + escapeHtml(fmtEUR(row.cents)) + '</strong></div>' +
-        '<div class="mini-track"><span style="width:' + pct + '%"></span></div>' +
-        '<p class="data-sub">' + row.count + (row.count === 1 ? " Eintrag" : " Einträge") + '</p></div>';
+        '<div class="mini-track"><span style="width:' + pct + '%;background:' + color + '"></span></div>' +
+        '<p class="data-sub">' + row.count + (row.count === 1 ? " Eintrag" : " Einträge") + " · " + share + " %</p></div>";
     }).join("");
 
     var rows = expensesInMonth(expenses, year, monthIndex);
@@ -1301,6 +1385,7 @@ function init() {
     renderDashboard();
     renderShifts();
     renderExpenses();
+    renderCategorySettings();
     renderAnalytics(granularity || currentHoursGranularity());
   }
 
@@ -1526,6 +1611,9 @@ function init() {
 
   /* ----- Ausgaben-Sheet ----- */
   function setExpenseCategory(category) {
+    if (!expenseCategories.some(function (c) { return c.key === category; })) {
+      category = expenseCategories.length ? expenseCategories[0].key : category;
+    }
     document.querySelectorAll("#expenseCategories .chip").forEach(function (chip) {
       var active = chip.getAttribute("data-category") === category;
       chip.classList.toggle("is-selected", active);
@@ -1534,7 +1622,8 @@ function init() {
   }
   function selectedExpenseCategory() {
     var active = document.querySelector("#expenseCategories .chip.is-selected");
-    return active ? active.getAttribute("data-category") : "essen";
+    if (active) return active.getAttribute("data-category");
+    return expenseCategories.length ? expenseCategories[0].key : "sonstiges";
   }
   function renderShiftExpenses() {
     var card = $("shiftExpensesCard");
@@ -1567,6 +1656,7 @@ function init() {
     $("eDate").value = expense ? expense.date : dateInputValue(new Date());
     $("eAmount").value = expense ? comma2String(centsOf(expense.amount)) : "";
     $("eNote").value = expense ? (expense.note || "") : "";
+    renderExpenseCategoryChips();
     setExpenseCategory(expense ? expense.category : "essen");
     var presetShiftId = presetShiftId || null;
     if (!expense && !presetShiftId) {
@@ -1614,7 +1704,7 @@ function init() {
       createdAt: existing ? existing.createdAt : nowIso,
       updatedAt: nowIso
     };
-    var error = validateExpense(record);
+    var error = validateExpense(record, expenseCategories);
     if (error) { setError("expenseError", error); return; }
     if (existing) expenses = expenses.map(function (e) { return e.id === record.id ? record : e; });
     else expenses.push(record);
@@ -1749,8 +1839,8 @@ function init() {
   $("exportExpensesCsvBtn").addEventListener("click", function () {
     var year = expensesMonth.getFullYear(), monthIndex = expensesMonth.getMonth();
     var suffix = year + "-" + pad2(monthIndex + 1);
-    download("Schichtbuch_Ausgaben_" + suffix + ".csv",
-      csvExpenses(expensesInMonth(expenses, year, monthIndex)), "text/csv;charset=utf-8");
+    download("TipsyLedger_Ausgaben_" + suffix + ".csv",
+      csvExpenses(expensesInMonth(expenses, year, monthIndex), expenseCategories), "text/csv;charset=utf-8");
   });
   $("anaPrev").addEventListener("click", function () { analyticsMonth = addMonths(analyticsMonth, -1); renderAnalytics(); });
   $("anaNext").addEventListener("click", function () { analyticsMonth = addMonths(analyticsMonth, 1); renderAnalytics(); });
@@ -1769,7 +1859,7 @@ function init() {
   $("exportMonthCsvBtn").addEventListener("click", function () {
     var year = analyticsMonth.getFullYear(), monthIndex = analyticsMonth.getMonth();
     var suffix = analyticsMonth.getFullYear() + "-" + pad2(monthIndex + 1);
-    download("Schichtbuch_Analyse_" + suffix + ".csv", csvExportMonth(shifts, year, monthIndex), "text/csv;charset=utf-8");
+    download("TipsyLedger_Analyse_" + suffix + ".csv", csvExportMonth(shifts, year, monthIndex), "text/csv;charset=utf-8");
   });
 
   $("deleteShiftBtn").addEventListener("click", function () {
@@ -1796,6 +1886,42 @@ function init() {
     closeEditor();
     render();
   });
+
+  /* Ausgaben-Kategorien */
+  function slugifyCategory(label) {
+    var base = String(label || "").toLowerCase()
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "kategorie";
+    var key = base, n = 2;
+    while (expenseCategories.some(function (c) { return c.key === key && c.id !== editingCategoryId; })) {
+      key = base + "-" + n; n++;
+    }
+    return key;
+  }
+  function persistCategoryRecord(cat) {
+    if (remoteMode) {
+      remoteRequest("PUT", "api/expense-categories/" + cat.id, cloneValue(cat)).catch(function (error) { remoteReport(error); });
+    } else {
+      saveExpenseCategoriesLocal(expenseCategories);
+    }
+  }
+  function persistCategoryDelete(id) {
+    if (remoteMode) {
+      remoteRequest("DELETE", "api/expense-categories/" + id).catch(function (error) { remoteReport(error); });
+    } else {
+      saveExpenseCategoriesLocal(expenseCategories);
+    }
+  }
+  function categoryColor(key) {
+    var cat = expenseCategories.filter(function (c) { return c.key === key; })[0];
+    return cat ? cat.color : "#8A8D93";
+  }
+  function renderExpenseCategoryChips() {
+    $("expenseCategories").innerHTML = expenseCategories.map(function (cat) {
+      return '<button type="button" class="chip" data-category="' + escapeHtml(cat.key) + '" aria-pressed="false">' +
+        '<span class="cat-dot" style="background:' + escapeHtml(cat.color) + '"></span>' + escapeHtml(cat.label) + "</button>";
+    }).join("");
+  }
 
   /* Einstellungen */
   function renderSettingsForm() {
@@ -1830,6 +1956,103 @@ function init() {
   $("setHideAmounts").addEventListener("change", function () { applyAmountsHidden($("setHideAmounts").checked); });
   syncPrivacyControls();
 
+  function renderCategorySettings() {
+    var list = $("categoryList");
+    if (!list) return;
+    list.innerHTML = expenseCategories.map(function (cat) {
+      var armed = armedCategoryDeleteId === cat.id;
+      return '<div class="cat-row"><span class="cat-dot" style="background:' + escapeHtml(cat.color) + '"></span>' +
+        '<span class="cat-row-label">' + escapeHtml(cat.label) + "</span>" +
+        '<button type="button" class="cat-row-btn" data-cat-edit="' + escapeHtml(cat.id) + '">Bearbeiten</button>' +
+        '<button type="button" class="cat-row-btn cat-row-btn--danger' + (armed ? " is-armed" : "") +
+        '" data-cat-delete="' + escapeHtml(cat.id) + '">' + (armed ? "Sicher?" : "Löschen") + "</button></div>";
+    }).join("") || '<p class="inline-hint">Noch keine Kategorien.</p>';
+    $("catColors").innerHTML = EXPENSE_COLOR_PRESETS.map(function (color) {
+      return '<button type="button" class="swatch' + (color === selectedCatColor ? " is-selected" : "") +
+        '" data-color="' + color + '" style="background:' + color + '" aria-label="Farbe ' + color + '"></button>';
+    }).join("");
+    $("saveCategoryBtn").textContent = editingCategoryId ? "Kategorie speichern" : "Kategorie hinzufügen";
+    $("cancelCategoryEditBtn").hidden = !editingCategoryId;
+  }
+  function resetCategoryForm() {
+    editingCategoryId = null;
+    armedCategoryDeleteId = null;
+    $("catLabel").value = "";
+    selectedCatColor = EXPENSE_COLOR_PRESETS[0];
+    setError("categoryError", "");
+    renderCategorySettings();
+  }
+  $("catColors").addEventListener("click", function (event) {
+    var swatch = event.target.closest("[data-color]");
+    if (!swatch) return;
+    selectedCatColor = swatch.getAttribute("data-color");
+    renderCategorySettings();
+  });
+  $("categoryList").addEventListener("click", function (event) {
+    var editBtn = event.target.closest("[data-cat-edit]");
+    var deleteBtn = event.target.closest("[data-cat-delete]");
+    setError("categoryError", "");
+    if (editBtn) {
+      var cat = expenseCategories.filter(function (c) { return c.id === editBtn.getAttribute("data-cat-edit"); })[0];
+      if (!cat) return;
+      editingCategoryId = cat.id;
+      armedCategoryDeleteId = null;
+      $("catLabel").value = cat.label;
+      selectedCatColor = cat.color;
+      renderCategorySettings();
+      return;
+    }
+    if (!deleteBtn) return;
+    var deleteId = deleteBtn.getAttribute("data-cat-delete");
+    var target = expenseCategories.filter(function (c) { return c.id === deleteId; })[0];
+    if (!target) return;
+    var used = expenses.filter(function (e) { return e.category === target.key; }).length;
+    if (used > 0) {
+      setError("categoryError", "„" + target.label + "“ wird noch für " + used + (used === 1 ? " Ausgabe" : " Ausgaben") + " verwendet. Erst diese Ausgaben ändern oder löschen.");
+      return;
+    }
+    if (armedCategoryDeleteId !== deleteId) {
+      armedCategoryDeleteId = deleteId;
+      renderCategorySettings();
+      setTimeout(function () { if (armedCategoryDeleteId === deleteId) { armedCategoryDeleteId = null; renderCategorySettings(); } }, 3000);
+      return;
+    }
+    expenseCategories = expenseCategories.filter(function (c) { return c.id !== deleteId; });
+    if (editingCategoryId === deleteId) editingCategoryId = null;
+    armedCategoryDeleteId = null;
+    persistCategoryDelete(deleteId);
+    renderCategorySettings();
+    renderExpenseCategoryChips();
+    renderExpenses();
+    showSettingsMessage("Kategorie „" + target.label + "“ gelöscht.");
+  });
+  $("saveCategoryBtn").addEventListener("click", function () {
+    var label = $("catLabel").value.trim().slice(0, 60);
+    if (!label) { setError("categoryError", "Bitte einen Namen eingeben."); return; }
+    setError("categoryError", "");
+    var nowIso = new Date().toISOString();
+    var existing = editingCategoryId ? expenseCategories.filter(function (c) { return c.id === editingCategoryId; })[0] : null;
+    var record = {
+      id: existing ? existing.id : newId(),
+      key: existing ? existing.key : slugifyCategory(label),
+      label: label,
+      color: selectedCatColor,
+      updatedAt: nowIso
+    };
+    if (existing) {
+      expenseCategories = expenseCategories.map(function (c) { return c.id === record.id ? record : c; });
+    } else {
+      expenseCategories.push(record);
+    }
+    persistCategoryRecord(record);
+    resetCategoryForm();
+    renderExpenseCategoryChips();
+    render();
+    showSettingsMessage("Kategorie „" + label + "“ gespeichert.");
+  });
+  $("cancelCategoryEditBtn").addEventListener("click", resetCategoryForm);
+  renderCategorySettings();
+
   $("saveSettingsBtn").addEventListener("click", function () {
     var wage = parseMoneyStrict($("setWage").value);
     if (wage.invalid) { showSettingsMessage("Bitte einen gültigen Betrag eingeben."); return; }
@@ -1843,11 +2066,11 @@ function init() {
   });
 
   $("exportCsvBtn").addEventListener("click", function () {
-    download("Schichtbuch_Export_" + todayStamp() + ".csv", csvExport(shifts), "text/csv;charset=utf-8");
+    download("TipsyLedger_Export_" + todayStamp() + ".csv", csvExport(shifts), "text/csv;charset=utf-8");
   });
   $("exportBackupBtn").addEventListener("click", function () {
-    download("Schichtbuch_Backup_" + todayStamp() + ".json",
-      JSON.stringify(makeBackup(shifts, settings, expenses), null, 2), "application/json");
+    download("TipsyLedger_Backup_" + todayStamp() + ".json",
+      JSON.stringify(makeBackup(shifts, settings, expenses, expenseCategories), null, 2), "application/json");
   });
   $("importBtn").addEventListener("click", function () { $("importFile").click(); });
   $("importFile").addEventListener("change", function (event) {
@@ -1867,6 +2090,18 @@ function init() {
           expenses = expenses.map(function (e) { return e.id === record.id ? record : e; });
         });
         expenses = expenses.concat(expensePlan.insert);
+        var importedCats = [];
+        (backup.categories || []).forEach(function (cat) {
+          var normalized = normalizeCategoryClient(cat);
+          if (!normalized) return;
+          var at = expenseCategories.findIndex(function (c) { return c.key === normalized.key; });
+          if (at === -1) { expenseCategories.push(normalized); importedCats.push(normalized); }
+          else if (!expenseCategories[at].updatedAt ||
+                   (normalized.updatedAt && normalized.updatedAt >= expenseCategories[at].updatedAt)) {
+            expenseCategories[at] = normalized; importedCats.push(normalized);
+          }
+        });
+        importedCats.forEach(persistCategoryRecord);
         saveShifts(shifts);
         saveExpenses(expenses);
         render();
@@ -1889,8 +2124,15 @@ function init() {
       }, 3000);
       return;
     }
+    var removedCats = expenseCategories.filter(function (c) {
+      return !defaultExpenseCategories().some(function (d) { return d.key === c.key; });
+    });
     shifts = [];
     expenses = [];
+    expenseCategories = defaultExpenseCategories();
+    expenseCategories.forEach(persistCategoryRecord);
+    removedCats.forEach(function (c) { persistCategoryDelete(c.id); });
+    resetCategoryForm();
     settings = { defaultHourlyWage: null, defaultBreakMinutes: 0, defaultLocation: null, lastStart: "18:00", lastEnd: "02:00" };
     saveShifts(shifts);
     saveExpenses(expenses);
@@ -1945,6 +2187,13 @@ function init() {
       remoteShiftsSnapshot = cloneValue(shifts);
       expenses = Array.isArray(state.expenses) ? state.expenses : [];
       remoteExpensesSnapshot = cloneValue(expenses);
+      if (Array.isArray(state.expenseCategories) && state.expenseCategories.length) {
+        var serverCats = state.expenseCategories.map(normalizeCategoryClient).filter(Boolean);
+        if (serverCats.length) {
+          expenseCategories = serverCats;
+          saveExpenseCategoriesLocal(expenseCategories);
+        }
+      }
       settings = Object.assign(cloneValue(REMOTE_SETTINGS_DEFAULTS), state.settings || {});
       remoteMode = true;
       renderSettingsForm();
