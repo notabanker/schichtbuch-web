@@ -88,7 +88,7 @@ const monthCsv = m.csvExportMonth([t2,january],2026,2);
 ok('A9 nur Monat', !monthCsv.includes('02.01.2027') && monthCsv.includes('15.03.2026'));
 eq('A9 Format bleibt', monthCsv.charCodeAt(0),0xFEFF);
 /* Null-Monate und aktueller Monat */
-eq('Monatssumme leer',m.breakdownMonth([],2026,2), {count:0,workDays:0,netMinutes:0,baseCents:0,tipCashCents:0,tipCardCents:0,tipCents:0,totalCents:0,effectiveHourlyCents:null,tipQuotaPercent:null,avgTipPerShiftCents:null,avgTotalPerShiftCents:null,tipKnownCount:0,tipUnknownCount:0,knownTotalCents:0,knownBaseCents:0,salesCents:0,salesTipCents:0,salesTipPercent:null,shiftsWithSales:0,tipOutCents:0,tipGrossCents:0});
+eq('Monatssumme leer',m.breakdownMonth([],2026,2), {count:0,workDays:0,netMinutes:0,baseCents:0,tipCashCents:0,tipCardCents:0,tipCents:0,totalCents:0,effectiveHourlyCents:null,tipQuotaPercent:null,avgTipPerShiftCents:null,avgTotalPerShiftCents:null,tipKnownCount:0,tipUnknownCount:0,knownTotalCents:0,knownBaseCents:0,knownNetMinutes:0,salesCents:0,salesTipCents:0,salesTipPercent:null,shiftsWithSales:0,tipOutCents:0,tipGrossCents:0});
 /* Schicht am Monatsübergang zählt nach start */
 const overnightValid = shift({start:m.localDateTime('2026-03-31','22:00',0).toISOString(),end:m.localDateTime('2026-04-01','04:00',0).toISOString()});
 eq('Monatsübergang nach Start',m.breakdownMonth([overnightValid],2026,2).count,1);
@@ -335,6 +335,11 @@ eq('U4 Halbstunden um 15:12', m.clockPresetDates(new Date(2026, 0, 1, 15, 12)).m
 eq('U4 Halbstunden um 15:47', m.clockPresetDates(new Date(2026, 0, 1, 15, 47)).map((d) => d.getHours() * 60 + d.getMinutes()), [930, 960, 990]);
 const uRoll = m.clockPresetDates(new Date(2026, 0, 1, 23, 50));
 eq('U5 Tageswechsel in Vorschau', [uRoll[2].getDate(), uRoll[2].getHours(), uRoll[2].getMinutes()], [2, 0, 30]);
+
+
+/* €/h-Anzeige-Grundlagen (H2) */
+eq('H2 knownNetMinutes nur bekannte', m.breakdownMonth([uKnown, uUnknown], 2026, 2).knownNetMinutes, 120);
+eq('H2 beste Schicht €/h', tr.bestShift.perHourCents, 2500);
 
 console.log('---');
 console.log(`${checks-failures}/${checks} bestanden`);

@@ -169,7 +169,7 @@ function breakdownMonth(shifts, year, monthIndex) {
     baseCents: 0, tipCashCents: 0, tipCardCents: 0, tipCents: 0, totalCents: 0,
     effectiveHourlyCents: null, tipQuotaPercent: null,
     avgTipPerShiftCents: null, avgTotalPerShiftCents: null,
-    tipKnownCount: 0, tipUnknownCount: 0, knownTotalCents: 0, knownBaseCents: 0,
+    tipKnownCount: 0, tipUnknownCount: 0, knownTotalCents: 0, knownBaseCents: 0, knownNetMinutes: 0,
     salesCents: 0, salesTipCents: 0, salesTipPercent: null, shiftsWithSales: 0,
     tipOutCents: 0, tipGrossCents: 0
   };
@@ -186,7 +186,7 @@ function breakdownMonth(shifts, year, monthIndex) {
     result.tipCents += calc.tipCents;
     result.totalCents += calc.totalCents;
     if (shift.tipUnknown) result.tipUnknownCount += 1;
-    else { result.tipKnownCount += 1; result.knownTotalCents += calc.totalCents; result.knownBaseCents += calc.baseCents; }
+    else { result.tipKnownCount += 1; result.knownTotalCents += calc.totalCents; result.knownBaseCents += calc.baseCents; result.knownNetMinutes += calc.netMinutes; }
     if (!shift.tipUnknown && shift.sales !== null && shift.sales !== undefined && shift.sales !== "") {
       result.salesCents += centsOf(shift.sales);
       result.salesTipCents += calc.tipCents;
@@ -351,7 +351,7 @@ function yearReview(shifts, expenses, year) {
     tipQuotaPercent: null, netMinutes: 0, workDays: 0, avgTotalPerShiftCents: null,
     bestMonth: null, bestDay: null, longestShift: null, topVenue: null, topWeekday: null,
     expensesTotalCents: 0, expensesByCategory: {}, topExpenseCategory: null,
-    salesCents: 0, salesTipCents: 0, salesTipPercent: null, shiftsWithSales: 0, tipOutCents: 0
+    salesCents: 0, salesTipCents: 0, salesTipPercent: null, shiftsWithSales: 0, tipOutCents: 0, knownNetMinutes: 0
   };
   var daySet = {}, dayTotals = {}, venueMap = {}, weekdayMap = {};
   selected.forEach(function (shift) {
@@ -364,7 +364,7 @@ function yearReview(shifts, expenses, year) {
     result.tipCents += calc.tipCents;
     result.netMinutes += calc.netMinutes;
     if (shift.tipUnknown) result.tipUnknownCount += 1;
-    else { result.tipKnownCount += 1; result.knownTotalCents += calc.totalCents; result.knownBaseCents += calc.baseCents; }
+    else { result.tipKnownCount += 1; result.knownTotalCents += calc.totalCents; result.knownBaseCents += calc.baseCents; result.knownNetMinutes += calc.netMinutes; }
     if (!shift.tipUnknown && shift.sales !== null && shift.sales !== undefined && shift.sales !== "") {
       result.salesCents += centsOf(shift.sales);
       result.salesTipCents += calc.tipCents;
@@ -440,7 +440,11 @@ function tipRecords(shifts, now) {
     var mk = monthShiftKey(start.getFullYear(), start.getMonth());
     monthTips[mk] = (monthTips[mk] || 0) + calc.tipCents;
     if (!result.bestShift || calc.tipCents > result.bestShift.tipCents) {
-      result.bestShift = { id: shift.id || null, date: dateKey, tipCents: calc.tipCents };
+      result.bestShift = {
+        id: shift.id || null, date: dateKey, tipCents: calc.tipCents,
+        netMinutes: calc.netMinutes,
+        perHourCents: calc.netMinutes > 0 ? Math.round(calc.tipCents * 60 / calc.netMinutes) : null
+      };
     }
     if (calc.netMinutes > 0) {
       var perHour = Math.round(calc.tipCents * 60 / calc.netMinutes);
@@ -1256,7 +1260,8 @@ function init() {
       '</span></span>' +
       '<span class="shift-row-side"><span class="shift-row-total">' + fmtEUR(calc.totalCents) + "</span><br>" +
       '<span class="shift-row-tip' + (shift.tipUnknown ? ' shift-row-tip--unknown' : '') + '">' +
-      (shift.tipUnknown ? "TG unbekannt" : fmtEUR(calc.tipCents) + " TG") + "</span></span></button></li>";
+      (shift.tipUnknown ? "TG unbekannt" : fmtEUR(calc.tipCents) + " TG" +
+        (calc.effectiveHourlyCents === null ? "" : " (" + fmtEUR(calc.effectiveHourlyCents) + "/h)")) + "</span></span></button></li>";
   }
 
   function expenseRowHtml(expense, insideShift) {
@@ -1324,11 +1329,15 @@ function init() {
       '<span><span class="split-dot split-dot--tip"></span>TG ' + escapeHtml(fmtPercent1(tipPct)) + "</span>" +
       "</div></div></article>";
   }
-  function kpiTile(label, value, current, previous, formatter, variant) {
+  function perHourSuffix(centsPerHour) {
+    return centsPerHour === null || centsPerHour === undefined ? "" :
+      ' <span class="amount-perhour">(' + escapeHtml(fmtEUR(centsPerHour)) + "/h)</span>";
+  }
+  function kpiTile(label, value, current, previous, formatter, variant, suffixHtml) {
     var cls = "kpi-card" + (variant ? " " + variant : "");
     var comparison = comparisonHtml(current, previous, formatter);
     return '<article class="' + cls + '"><p class="kpi-label">' + escapeHtml(label) + '</p>' +
-      '<p class="kpi-value">' + escapeHtml(value) + '</p>' +
+      '<p class="kpi-value">' + escapeHtml(value) + (suffixHtml || "") + '</p>' +
       '<p class="kpi-comparison">' + comparison + '</p>' +
       (comparison ? '<p class="kpi-sublabel">Vormonat</p>' : "") + "</article>";
   }
@@ -1456,11 +1465,15 @@ function init() {
       return comparisonHtml(current, previousValue, formatter);
     }
     var html = [
-      insightRow("Gesamtverdienst", fmtEUR(month.totalCents), delta(month.totalCents, previous.totalCents, fmtEUR)),
+      insightRow("Gesamtverdienst", fmtEUR(month.totalCents) +
+        (month.effectiveHourlyCents === null ? "" : " (" + fmtEUR(month.effectiveHourlyCents) + "/h)"),
+        delta(month.totalCents, previous.totalCents, fmtEUR)),
       insightRow("Grundlohn", fmtEUR(month.baseCents), delta(month.baseCents, previous.baseCents, fmtEUR)),
       insightRow("Trinkgeld bar", fmtEUR(month.tipCashCents), delta(month.tipCashCents, previous.tipCashCents, fmtEUR)),
       insightRow("Trinkgeld Karte", fmtEUR(month.tipCardCents), delta(month.tipCardCents, previous.tipCardCents, fmtEUR)),
-      insightRow("Trinkgeld gesamt", fmtEUR(month.tipCents), delta(month.tipCents, previous.tipCents, fmtEUR)),
+      insightRow("Trinkgeld gesamt", fmtEUR(month.tipCents) +
+        (month.knownNetMinutes > 0 ? " (" + fmtEUR(Math.round(month.tipCents * 60 / month.knownNetMinutes)) + "/h)" : ""),
+        delta(month.tipCents, previous.tipCents, fmtEUR)),
       insightRow("Schichten", String(month.count), delta(month.count, previous.count, function (v) { return String(Math.round(v)); })),
       insightRow("Arbeitstage", String(month.workDays), delta(month.workDays, previous.workDays, function (v) { return String(Math.round(v)); })),
       insightRow("Stunden", fmtHours(month.netMinutes), delta(month.netMinutes, previous.netMinutes, fmtHours)),
@@ -1663,7 +1676,8 @@ function init() {
       escapeHtml(fmtPercent1(100 - tipPct)) + '</span><span><span class="split-dot split-dot--tip"></span>TG ' +
       escapeHtml(fmtPercent1(tipPct)) + "</span></p>";
     var tiles = [
-      kpiTile("Trinkgeld", fmtEUR(r.tipCents), r.tipCents, null, fmtEUR),
+      kpiTile("Trinkgeld", fmtEUR(r.tipCents), r.tipCents, null, fmtEUR, null,
+        perHourSuffix(r.knownNetMinutes > 0 ? Math.round(r.tipCents * 60 / r.knownNetMinutes) : null)),
       kpiTile("TG-Quote", quota === null ? "–" : fmtPercent1(quota), quota, null, fmtPercent1),
       kpiTile("Arbeitstage", String(r.workDays), r.workDays, null, function (v) { return String(Math.round(v)); }),
       kpiTile("Aus der Kasse genommen", fmtEUR(r.expensesTotalCents), r.expensesTotalCents, null, fmtEUR)
@@ -1687,7 +1701,8 @@ function init() {
       '<p class="wrapped-total">' + escapeHtml(fmtEUR(r.totalCents)) + "</p>" +
       '<p class="wrapped-sub">' + escapeHtml(fmtHours(r.netMinutes)) + " · " + r.shiftCount +
       (r.shiftCount === 1 ? " Schicht" : " Schichten") + " · Ø " +
-      escapeHtml(r.avgTotalPerShiftCents === null ? "–" : fmtEUR(r.avgTotalPerShiftCents)) + " pro Schicht</p>" +
+      escapeHtml(r.avgTotalPerShiftCents === null ? "–" : fmtEUR(r.avgTotalPerShiftCents)) + " pro Schicht" +
+      (r.netMinutes > 0 ? " \u00b7 " + escapeHtml(fmtEUR(Math.round(r.totalCents * 60 / r.netMinutes))) + "/h gesamt" : "") + "</p>" +
       splitHtml + "</div>" +
       '<div class="kpi-grid wrapped-grid">' + tiles + "</div>" +
       (rows ? '<h2 class="section-title">Superlative</h2><div class="card insights-card" style="margin-top:0">' + rows + "</div>" : "");
@@ -1739,7 +1754,9 @@ function init() {
       '<div class="tip-head"><h3 class="tip-title">Tip Records</h3><span class="tip-flame" aria-hidden="true">🔥</span></div>' +
       '<div class="tip-grid">' +
       tipTile("Bester Tag", fmtEUR(r.bestDay.tipCents), fmtDateShortDE(localDateTime(r.bestDay.date, "12:00", 0)), true) +
-      tipTile("Beste Schicht", fmtEUR(r.bestShift.tipCents), fmtDateShortDE(localDateTime(r.bestShift.date, "12:00", 0)), true) +
+      tipTile("Beste Schicht", fmtEUR(r.bestShift.tipCents),
+        fmtDateShortDE(localDateTime(r.bestShift.date, "12:00", 0)) +
+        (r.bestShift.perHourCents ? " \u00b7 " + fmtEUR(r.bestShift.perHourCents) + "/h" : ""), true) +
       tipTile("Bestes €/h", fmtEUR(r.bestHourly.centsPerHour) + "/h", fmtDateShortDE(localDateTime(r.bestHourly.date, "12:00", 0)), false) +
       tipTile("Serie", "🔥 " + streakText + (streakText === 1 ? " Tag" : " Tage"),
         r.currentStreakDays > 0 ? "läuft gerade" : "längste Serie: " + r.longestStreakDays, r.currentStreakDays >= 3) +
@@ -1865,10 +1882,12 @@ function init() {
     document.getElementById("dashboardMonthTitle").textContent = monthLabel(monthKeyOf(monthDate));
     document.getElementById("kpiGrid").innerHTML = [
       heroSplitHtml(month),
-      kpiTile("Gesamtverdienst", fmtEUR(month.totalCents), month.totalCents, previous.totalCents, fmtEUR),
-      kpiTile("Trinkgeld", fmtEUR(month.tipCents), month.tipCents, previous.tipCents, fmtEUR),
+      kpiTile("Gesamtverdienst", fmtEUR(month.totalCents), month.totalCents, previous.totalCents, fmtEUR, null, perHourSuffix(month.effectiveHourlyCents)),
+      kpiTile("Trinkgeld", fmtEUR(month.tipCents), month.tipCents, previous.tipCents, fmtEUR, null,
+        perHourSuffix(month.knownNetMinutes > 0 ? Math.round(month.tipCents * 60 / month.knownNetMinutes) : null)),
       kpiTile("Ausgaben", fmtEUR(monthExpenses.totalCents), monthExpenses.totalCents, previousExpenses.totalCents, fmtEUR),
-      kpiTile("Cash in Tasch'", fmtEUR(monthRemaining), monthRemaining, previousRemaining, fmtEUR),
+      kpiTile("Cash in Tasch'", fmtEUR(monthRemaining), monthRemaining, previousRemaining, fmtEUR, null,
+        perHourSuffix(month.netMinutes > 0 ? Math.round(monthRemaining * 60 / month.netMinutes) : null)),
       kpiTile("Stunden", fmtHours(month.netMinutes), month.netMinutes, previous.netMinutes, fmtHours),
       kpiTile("Schichten", String(month.count), month.count, previous.count, function (v) { return String(Math.round(v)); })
     ].join("");
@@ -2071,7 +2090,8 @@ function init() {
     var previewText = fmtHours(calc.netMinutes) + " · Grundlohn " +
       fmtEUR(calc.baseCents) + (tipUnknown ? " · Trinkgeld unbekannt" : " · Trinkgeld " + fmtEUR(calc.tipCents)) +
       (calc.tipOutCents > 0 ? " · Tip-Out −" + fmtEUR(calc.tipOutCents) : "") +
-      " · Gesamt " + fmtEUR(calc.totalCents);
+      " · Gesamt " + fmtEUR(calc.totalCents) +
+      (calc.effectiveHourlyCents === null ? "" : " (" + fmtEUR(calc.effectiveHourlyCents) + "/h)");
     if (sales.cents !== null && sales.cents > 0) {
       previewText += " · Umsatz " + fmtEUR(sales.cents) +
         (tipUnknown ? "" : " · TG-Quote " + fmtPercent1(calc.tipCents * 100 / sales.cents));
@@ -2810,7 +2830,8 @@ function init() {
       (calc.tipOutCents > 0 ? insightRow("Tip-Out", "−" + fmtEUR(calc.tipOutCents), "") : "") +
       (record.sales ? insightRow("Umsatz", fmtEUR(centsOf(record.sales)), "") +
         (record.tipUnknown ? "" : insightRow("TG-Quote auf Umsatz", fmtPercent1(calc.tipCents * 100 / centsOf(record.sales)), "")) : "") +
-      insightRow("Gesamt", fmtEUR(calc.totalCents), "");
+      insightRow("Gesamt", fmtEUR(calc.totalCents) +
+        (calc.effectiveHourlyCents === null ? "" : " (" + fmtEUR(calc.effectiveHourlyCents) + "/h)"), "");
   }
   function renderQuickSummary() {
     var record = buildQuickRecord();
