@@ -1253,3 +1253,22 @@ main {
 .quick-nav[hidden] { display: none; }
 .quick-back-btn { min-height: 56px; padding: 0 22px; font-size: 16px; flex-shrink: 0; }
 .quick-next-btn { flex: 1; max-width: 420px; min-height: 56px; font-size: 17px; }
+
+/* Stempelung verwerfen */
+.clock-discard-btn {
+  margin-top: 10px;
+  min-height: 40px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--red);
+  border: 1px solid var(--separator);
+  background: transparent;
+  transition-property: background-color, color, transform;
+  transition-duration: 140ms;
+  transition-timing-function: ease-out;
+}
+.clock-discard-btn:active { transform: scale(0.96); }
+.clock-discard-btn.is-armed { background: var(--red); border-color: var(--red); color: #FFFFFF; }
+.sheet-cancel.is-armed { color: var(--red); font-weight: 700; }

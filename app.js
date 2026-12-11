@@ -2086,6 +2086,7 @@ function init() {
     return pad2(Math.floor(sec / 3600)) + ":" + pad2(Math.floor((sec % 3600) / 60)) + ":" + pad2(sec % 60);
   }
   var clockPop = false;
+  var clockDiscardArmed = false;
   function startClockIn() {
     activeShift = { startedAt: roundClockTime(new Date()).toISOString(), venueId: null, templateId: null, location: null };
     saveActiveShiftLocal(activeShift);
@@ -2136,9 +2137,24 @@ function init() {
       '<button type="button" class="clock-round is-running' + popClass + '" id="clockToggleBtn" aria-label="Ausstempeln">' +
       '<span class="clock-timer" id="clockTimer">' + formatElapsed(Date.now() - started.getTime()) + "</span>" +
       '<span class="clock-round-label">Ausstempeln</span></button>' +
-      '<p class="clock-sub">seit ' + fmtTimeDE(started) + " Uhr · " + fmtDateDE(started) + " – Tippen zum Ausstempeln</p></div>";
+      '<p class="clock-sub">seit ' + fmtTimeDE(started) + " Uhr · " + fmtDateDE(started) + " – Tippen zum Ausstempeln</p>" +
+      '<button type="button" class="clock-discard-btn' + (clockDiscardArmed ? " is-armed" : "") + '" id="clockDiscardBtn">' +
+      (clockDiscardArmed ? "Wirklich verwerfen? Nochmal tippen" : "Stempelung verwerfen") + "</button></div>";
   }
   $("clockCard").addEventListener("click", function (event) {
+    var discardBtn = event.target.closest("#clockDiscardBtn");
+    if (discardBtn) {
+      if (!clockDiscardArmed) {
+        clockDiscardArmed = true;
+        renderClockCard();
+        setTimeout(function () { if (clockDiscardArmed) { clockDiscardArmed = false; renderClockCard(); } }, 3000);
+        return;
+      }
+      clockDiscardArmed = false;
+      clockPop = true;
+      clearActiveShift();
+      return;
+    }
     var btn = event.target.closest("#clockToggleBtn");
     if (!btn) return;
     btn.classList.add("is-pressed");
@@ -2318,6 +2334,7 @@ function init() {
   var quickEndDateStr = null;
   var quickFromClock = false;
   var quickTemplateExplicit = false;
+  var quickDiscardArmed = false;
   function setQuickError(text) {
     var el = $("quickError");
     el.textContent = text || "";
@@ -2404,6 +2421,8 @@ function init() {
     $("quickBarFill").style.width = ((step + 1) / 6 * 100) + "%";
     $("quickBackBtn").hidden = step === 0 || !!quickSavedId;
     $("quickAbortBtn").hidden = !!quickSavedId;
+    $("quickAbortBtn").textContent = quickFromClock ? (quickDiscardArmed ? "Sicher? Nochmal tippen" : "Verwerfen") : "Abbrechen";
+    $("quickAbortBtn").classList.toggle("is-armed", quickFromClock && quickDiscardArmed);
     $("quickNav").hidden = !!quickSavedId;
     $("quickNextBtn").hidden = !!quickSavedId;
     $("quickDetailedBtn").style.visibility = (step === 5 || quickSavedId) ? "hidden" : "visible";
@@ -2447,6 +2466,7 @@ function init() {
     showQuickStep(0);
   }
   function closeQuickFlow() {
+    quickDiscardArmed = false;
     $("quickFlow").hidden = true;
     document.body.style.overflow = "";
     quickFromClock = false;
@@ -2567,7 +2587,17 @@ function init() {
     updateQuickNextDayHint();
     showQuickStep(2);
   }
-  $("quickAbortBtn").addEventListener("click", closeQuickFlow);
+  $("quickAbortBtn").addEventListener("click", function () {
+    if (!quickFromClock) { closeQuickFlow(); return; }
+    if (!quickDiscardArmed) {
+      quickDiscardArmed = true;
+      showQuickStep(quickStep);
+      return;
+    }
+    quickDiscardArmed = false;
+    clearActiveShift();
+    closeQuickFlow();
+  });
   $("quickBackBtn").addEventListener("click", function () {
     if (quickSavedId || quickStep === 0) closeQuickFlow();
     else showQuickStep(quickStep - 1);
