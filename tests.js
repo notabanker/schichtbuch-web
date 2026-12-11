@@ -325,6 +325,10 @@ eq('V1 Café Summe + Quote', [vs[0].totalCents, vs[0].quotePercent], [10000, 100
 eq('V1 Nord Ø pro Stunde', vs[1].perHourCents, 3000);
 eq('V2 leerer Monat', m.venueStats([], 2026, 0), []);
 
+
+/* CSV-Formel-Schutz (H1) */
+ok('H1 CSV-Formel neutralisiert', m.csvExport([Object.assign({}, t2, { location: '=1+1', note: '@SUM(A1:B2)' })]).includes("'=1+1;'@SUM(A1:B2)"));
+
 console.log('---');
 console.log(`${checks-failures}/${checks} bestanden`);
 if (failures) process.exit(1);

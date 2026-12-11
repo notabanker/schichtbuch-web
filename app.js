@@ -794,6 +794,7 @@ function validateRecord(shift) {
 /* CSV wie in der nativen Spec (§5.1): Semikolon, Komma, BOM, RFC-4180. */
 function csvEscape(field) {
   var s = String(field);
+  if (/^[=+\-@|%]/.test(s)) s = "'" + s; /* Formel-Injektion in Excel verhindern */
   if (/[";\n\r]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
   return s;
 }
@@ -1041,7 +1042,7 @@ function loadExpenses() {
 }
 function saveExpenses(expenses) {
   if (remoteMode) { persistRemoteExpenses(expenses); return; }
-  localStorage.setItem(EXPENSES_KEY, JSON.stringify(expenses));
+  try { localStorage.setItem(EXPENSES_KEY, JSON.stringify(expenses)); } catch (e) { /* Quota: nur RAM */ }
 }
 
 function defaultExpenseCategories() {
@@ -1114,7 +1115,7 @@ function loadShifts() {
 }
 function saveShifts(shifts) {
   if (remoteMode) { persistRemoteShifts(shifts); return; }
-  localStorage.setItem(SHIFTS_KEY, JSON.stringify(shifts));
+  try { localStorage.setItem(SHIFTS_KEY, JSON.stringify(shifts)); } catch (e) { /* Quota: nur RAM */ }
 }
 
 function loadSettings() {
@@ -1143,7 +1144,7 @@ function saveSettings(settings) {
     });
     return;
   }
-  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) { /* Quota: nur RAM */ }
 }
 
 function loadAmountsHidden() {
@@ -1192,6 +1193,7 @@ function init() {
   var armedTemplateDeleteId = null;
   var wrappedYear = new Date().getFullYear();
   var activeShift = loadActiveShiftLocal();
+  var lastClockChangeAt = 0;
   var settings = loadSettings();
   setAmountsHidden(loadAmountsHidden());
   var dashboardMonth = monthStart(new Date());
@@ -1976,7 +1978,6 @@ function init() {
     renderTemplateShortcuts();
     renderStartPresets();
     renderAnalytics(granularity || currentHoursGranularity());
-    maybeShowOnboarding();
   }
 
 
@@ -2327,6 +2328,7 @@ function init() {
   });
   var clockDiscardArmed = false;
   function startClockIn(whenDate) {
+    lastClockChangeAt = Date.now();
     var when = whenDate ? new Date(whenDate.getTime()) : new Date();
     activeShift = { startedAt: roundClockTime(when).toISOString(), venueId: null, templateId: null, location: null };
     saveActiveShiftLocal(activeShift);
@@ -2337,6 +2339,7 @@ function init() {
     renderClockCard();
   }
   function clearActiveShift() {
+    lastClockChangeAt = Date.now();
     activeShift = null;
     saveActiveShiftLocal(null);
     if (remoteMode) {
@@ -2449,10 +2452,7 @@ function init() {
     el.hidden = !text;
   }
   function renderObColors() {
-    $("obVenueColors").innerHTML = EXPENSE_COLOR_PRESETS.map(function (color) {
-      return '<button type="button" class="swatch' + (color === selectedObColor ? " is-selected" : "") +
-        '" data-ob-color="' + color + '" style="background:' + color + '" aria-label="Farbe ' + color + '"></button>';
-    }).join("");
+    $("obVenueColors").innerHTML = swatchButtonsHtml(selectedObColor, "data-ob-color");
   }
   function renderObSummary() {
     var lines = [];
@@ -3308,6 +3308,12 @@ function init() {
   $("setHideAmounts").addEventListener("change", function () { applyAmountsHidden($("setHideAmounts").checked); });
   syncPrivacyControls();
 
+  function swatchButtonsHtml(selectedColor, attrName) {
+    return EXPENSE_COLOR_PRESETS.map(function (color) {
+      return '<button type="button" class="swatch' + (color === selectedColor ? " is-selected" : "") +
+        '" ' + attrName + '="' + color + '" style="background:' + color + '" aria-label="Farbe ' + color + '"></button>';
+    }).join("");
+  }
   function renderCategorySettings() {
     var list = $("categoryList");
     if (!list) return;
@@ -3319,10 +3325,7 @@ function init() {
         '<button type="button" class="cat-row-btn cat-row-btn--danger' + (armed ? " is-armed" : "") +
         '" data-cat-delete="' + escapeHtml(cat.id) + '">' + (armed ? "Sicher?" : "Löschen") + "</button></div>";
     }).join("") || '<p class="inline-hint">Noch keine Kategorien.</p>';
-    $("catColors").innerHTML = EXPENSE_COLOR_PRESETS.map(function (color) {
-      return '<button type="button" class="swatch' + (color === selectedCatColor ? " is-selected" : "") +
-        '" data-color="' + color + '" style="background:' + color + '" aria-label="Farbe ' + color + '"></button>';
-    }).join("");
+    $("catColors").innerHTML = swatchButtonsHtml(selectedCatColor, "data-color");
     $("saveCategoryBtn").textContent = editingCategoryId ? "Kategorie speichern" : "Kategorie hinzufügen";
     $("cancelCategoryEditBtn").hidden = !editingCategoryId;
   }
@@ -3417,10 +3420,7 @@ function init() {
         '<button type="button" class="cat-row-btn cat-row-btn--danger' + (armed ? " is-armed" : "") +
         '" data-venue-delete="' + escapeHtml(venue.id) + '">' + (armed ? "Sicher?" : "Löschen") + "</button></div>";
     }).join("") || '<p class="inline-hint">Noch keine Arbeitsorte.</p>';
-    $("venueColors").innerHTML = EXPENSE_COLOR_PRESETS.map(function (color) {
-      return '<button type="button" class="swatch' + (color === selectedVenueColor ? " is-selected" : "") +
-        '" data-color="' + color + '" style="background:' + color + '" aria-label="Farbe ' + color + '"></button>';
-    }).join("");
+    $("venueColors").innerHTML = swatchButtonsHtml(selectedVenueColor, "data-color");
     $("saveVenueBtn").textContent = editingVenueId ? "Arbeitsort speichern" : "Arbeitsort hinzufügen";
     $("cancelVenueEditBtn").hidden = !editingVenueId;
   }
@@ -3755,6 +3755,7 @@ function init() {
       remoteMode = true;
       renderSettingsForm();
       render();
+      maybeShowOnboarding();
     } catch (error) {
       remoteReport(error);
       return; /* lokale V1-Daten bleiben unangetastet */
@@ -3770,6 +3771,7 @@ function init() {
       if (quickFlowEl && !quickFlowEl.hidden) return;
       var onboardingEl = $("onboardingOverlay");
       if (onboardingEl && !onboardingEl.hidden) return;
+      if (goalEditing) return; /* Poll wuerde das Ziel-Eingabefeld zuruecksetzen */
       Promise.all([remoteRequest("GET", "api/shifts"), remoteRequest("GET", "api/expenses"), remoteRequest("GET", "api/active-shift")])
         .then(function (results) {
           if (remoteSyncPending) return;
@@ -3777,8 +3779,10 @@ function init() {
           remoteShiftsSnapshot = cloneValue(shifts);
           expenses = results[1];
           remoteExpensesSnapshot = cloneValue(expenses);
-          activeShift = results[2] || null;
-          saveActiveShiftLocal(activeShift);
+          if (Date.now() - lastClockChangeAt > 3000) {
+            activeShift = results[2] || null;
+            saveActiveShiftLocal(activeShift);
+          }
           render();
         }).catch(function () { /* Verbindung später erneut versuchen; lokale Ansicht bleibt */ });
     }, 5000);
@@ -3786,5 +3790,6 @@ function init() {
 
   remoteRender = render;
   render();
+  maybeShowOnboarding();
   if (window.location.protocol === "http:" || window.location.protocol === "https:") bootstrapRemote();
 }
