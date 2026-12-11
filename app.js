@@ -503,6 +503,20 @@ function goalProgress(breakdown, goalCents, kind) {
   };
 }
 
+/* Stempel-Rundung: Zeiten von x:45 bis x:15 auf die volle Stunde x:00 runden
+   (nur Clock-In/Out, nicht manuelle Eingaben). */
+function roundClockTime(date) {
+  var d = new Date(date.getTime());
+  var minutes = d.getMinutes();
+  if (minutes >= 45) {
+    d.setMinutes(0, 0, 0);
+    d.setHours(d.getHours() + 1);
+  } else if (minutes <= 15) {
+    d.setMinutes(0, 0, 0);
+  }
+  return d;
+}
+
 function mondayStart(date) {
   var day = new Date(date.getFullYear(), date.getMonth(), date.getDate());
   var daysSinceMonday = (day.getDay() + 6) % 7;
@@ -1090,7 +1104,7 @@ if (typeof module !== "undefined" && module.exports) {
     grossMinutesBetween: grossMinutesBetween, csvExport: csvExport, makeBackup: makeBackup,
     parseBackup: parseBackup, mergeImport: mergeImport, validateRecord: validateRecord,
     localDateTime: localDateTime, lastSixMonths: lastSixMonths,
-    breakdownMonth: breakdownMonth, compareValues: compareValues, monthlySeries: monthlySeries, forecastNextMonth: forecastNextMonth, yearReview: yearReview, shouldShowOnboarding: shouldShowOnboarding, tipRecords: tipRecords, brokenTipRecords: brokenTipRecords, goalProgress: goalProgress,
+    breakdownMonth: breakdownMonth, compareValues: compareValues, monthlySeries: monthlySeries, forecastNextMonth: forecastNextMonth, yearReview: yearReview, shouldShowOnboarding: shouldShowOnboarding, tipRecords: tipRecords, brokenTipRecords: brokenTipRecords, goalProgress: goalProgress, roundClockTime: roundClockTime,
     weeksInMonth: weeksInMonth, weekdayBreakdown: weekdayBreakdown, locationBreakdown: locationBreakdown,
     dailyTotals: dailyTotals, highlights: highlights, csvExportMonth: csvExportMonth,
     shiftsInMonth: shiftsInMonth, monthFromKey: monthFromKey,
@@ -1221,17 +1235,17 @@ function init() {
   function heroSplitHtml(month) {
     var quota = month.tipQuotaPercent;
     if (quota === null || quota === undefined) {
-      return '<article class="kpi-card kpi-card--hero"><p class="kpi-label">Gehalt zu Trinkgeld</p>' +
+      return '<article class="kpi-card kpi-card--hero"><p class="kpi-label">Gehalt/TG Ratio</p>' +
         '<p class="kpi-value">–</p><p class="forecast-band">Noch keine bekannten TG-Daten</p></article>';
     }
     var tipPct = Math.max(0, Math.min(100, quota));
     var basePct = 100 - tipPct;
-    return '<article class="kpi-card kpi-card--hero"><p class="kpi-label">Gehalt zu Trinkgeld</p>' +
-      '<p class="kpi-value">' + escapeHtml(fmtPercent1(tipPct)) + ' <span class="hero-split-of">Trinkgeld</span></p>' +
+    return '<article class="kpi-card kpi-card--hero"><p class="kpi-label">Gehalt/TG Ratio</p>' +
+      '<p class="kpi-value">' + escapeHtml(fmtPercent1(tipPct)) + ' <span class="hero-split-of">TG</span></p>' +
       '<div class="split-bar" aria-hidden="true"><span class="split-base" style="width:' + basePct.toFixed(1) + '%"></span>' +
       '<span class="split-tip" style="width:' + tipPct.toFixed(1) + '%"></span></div>' +
       '<p class="split-legend"><span><span class="split-dot split-dot--base"></span>Gehalt ' +
-      escapeHtml(fmtPercent1(basePct)) + '</span><span><span class="split-dot split-dot--tip"></span>Trinkgeld ' +
+      escapeHtml(fmtPercent1(basePct)) + '</span><span><span class="split-dot split-dot--tip"></span>TG ' +
       escapeHtml(fmtPercent1(tipPct)) + "</span></p></article>";
   }
   function kpiTile(label, value, current, previous, formatter, variant) {
@@ -1376,7 +1390,7 @@ function init() {
       insightRow("Stunden", fmtHours(month.netMinutes), delta(month.netMinutes, previous.netMinutes, fmtHours)),
       insightRow("Effektiver Stundenlohn", month.effectiveHourlyCents === null ? "–" : fmtEUR(month.effectiveHourlyCents),
         delta(month.effectiveHourlyCents, previous.effectiveHourlyCents, fmtEUR)),
-      insightRow("Trinkgeldquote", month.tipQuotaPercent === null ? "–" : fmtPercent1(month.tipQuotaPercent),
+      insightRow("TG-Quote", month.tipQuotaPercent === null ? "–" : fmtPercent1(month.tipQuotaPercent),
         delta(month.tipQuotaPercent, previous.tipQuotaPercent, fmtPercent1)),
       insightRow("Ø Trinkgeld pro Schicht", month.avgTipPerShiftCents === null ? "–" : fmtEUR(month.avgTipPerShiftCents),
         delta(month.avgTipPerShiftCents, previous.avgTipPerShiftCents, fmtEUR)),
@@ -1477,11 +1491,11 @@ function init() {
       '<div class="split-bar"><span class="split-base" style="width:' + (100 - tipPct).toFixed(1) + '%"></span>' +
       '<span class="split-tip" style="width:' + tipPct.toFixed(1) + '%"></span></div>' +
       '<p class="split-legend"><span><span class="split-dot split-dot--base"></span>Gehalt ' +
-      escapeHtml(fmtPercent1(100 - tipPct)) + '</span><span><span class="split-dot split-dot--tip"></span>Trinkgeld ' +
+      escapeHtml(fmtPercent1(100 - tipPct)) + '</span><span><span class="split-dot split-dot--tip"></span>TG ' +
       escapeHtml(fmtPercent1(tipPct)) + "</span></p>";
     var tiles = [
       kpiTile("Trinkgeld", fmtEUR(r.tipCents), r.tipCents, null, fmtEUR),
-      kpiTile("Trinkgeldquote", quota === null ? "–" : fmtPercent1(quota), quota, null, fmtPercent1),
+      kpiTile("TG-Quote", quota === null ? "–" : fmtPercent1(quota), quota, null, fmtPercent1),
       kpiTile("Arbeitstage", String(r.workDays), r.workDays, null, function (v) { return String(Math.round(v)); }),
       kpiTile("Aus der Kasse genommen", fmtEUR(r.expensesTotalCents), r.expensesTotalCents, null, fmtEUR)
     ].join("");
@@ -1552,7 +1566,7 @@ function init() {
     card.hidden = false;
     var streakText = r.currentStreakDays > 0 ? r.currentStreakDays : r.longestStreakDays;
     card.innerHTML =
-      '<div class="tip-head"><h3 class="tip-title">Trinkgeld-Rekorde</h3><span class="tip-flame" aria-hidden="true">🔥</span></div>' +
+      '<div class="tip-head"><h3 class="tip-title">Tip Records</h3><span class="tip-flame" aria-hidden="true">🔥</span></div>' +
       '<div class="tip-grid">' +
       tipTile("Bester Tag", fmtEUR(r.bestDay.tipCents), fmtDateShortDE(localDateTime(r.bestDay.date, "12:00", 0)), true) +
       tipTile("Beste Schicht", fmtEUR(r.bestShift.tipCents), fmtDateShortDE(localDateTime(r.bestShift.date, "12:00", 0)), true) +
@@ -1703,7 +1717,7 @@ function init() {
         month.avgTotalPerShiftCents === null ? '' : comparisonHtml(month.avgTotalPerShiftCents, previous.avgTotalPerShiftCents, fmtEUR)),
       insightRow("Ø Trinkgeld pro Schicht", month.avgTipPerShiftCents === null ? "–" : fmtEUR(month.avgTipPerShiftCents),
         month.avgTipPerShiftCents === null ? '' : comparisonHtml(month.avgTipPerShiftCents, previous.avgTipPerShiftCents, fmtEUR)),
-      insightRow("Trinkgeldquote", month.tipQuotaPercent === null ? "–" : fmtPercent1(month.tipQuotaPercent),
+      insightRow("TG-Quote", month.tipQuotaPercent === null ? "–" : fmtPercent1(month.tipQuotaPercent),
         month.tipQuotaPercent === null ? '' : comparisonHtml(month.tipQuotaPercent, previous.tipQuotaPercent, fmtPercent1)),
       insightRow("Arbeitstage", String(month.workDays), '')
     ];
@@ -2073,7 +2087,7 @@ function init() {
   }
   var clockPop = false;
   function startClockIn() {
-    activeShift = { startedAt: new Date().toISOString(), venueId: null, templateId: null, location: null };
+    activeShift = { startedAt: roundClockTime(new Date()).toISOString(), venueId: null, templateId: null, location: null };
     saveActiveShiftLocal(activeShift);
     if (remoteMode) {
       remoteRequest("PUT", "api/active-shift", cloneValue(activeShift)).catch(function (error) { remoteReport(error); });
@@ -2091,13 +2105,14 @@ function init() {
   }
   function clockOutToWizard() {
     if (!activeShift) return;
-    var started = new Date(activeShift.startedAt);
+    var started = roundClockTime(new Date(activeShift.startedAt));
+    var ended = roundClockTime(new Date());
     openQuickFlow({
       fromClock: true,
       startDateStr: dateInputValue(started),
-      endDateStr: dateInputValue(new Date()),
+      endDateStr: dateInputValue(ended),
       startTime: timeInputValue(started),
-      endTime: timeInputValue(new Date()),
+      endTime: timeInputValue(ended),
       location: activeShift.location || undefined
     });
     showQuickStep(3);

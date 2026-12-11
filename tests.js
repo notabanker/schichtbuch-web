@@ -283,6 +283,15 @@ ok('S1 TG-Quote auf Umsatz 10%', Math.abs(sMonth.salesTipPercent - 10) < 0.001, 
 eq('S2 Umsatz negativ ungültig', m.validateRecord(shift({ sales: '-5,00' })), 'Bitte einen gültigen Umsatz eingeben.');
 ok('S3 CSV hat Umsatz-Spalten', m.csvExport([Object.assign({}, t2, { sales: '450.00' })]).includes('Umsatz;TG-Quote auf Umsatz (%)') && m.csvExport([Object.assign({}, t2, { sales: '450.00' })]).includes('450,00;11,1'));
 
+
+/* Stempel-Rundung (Z1–Z3): x:45 bis x:15 -> volle Stunde */
+eq('Z1 17:44 unverändert', m.roundClockTime(new Date(2026, 0, 1, 17, 44, 30)).getMinutes(), 44);
+eq('Z1 17:45 -> 18:00', m.roundClockTime(new Date(2026, 0, 1, 17, 45)).getHours(), 18);
+eq('Z2 18:15 -> 18:00', m.roundClockTime(new Date(2026, 0, 1, 18, 15)).getMinutes(), 0);
+eq('Z2 18:16 unverändert', m.roundClockTime(new Date(2026, 0, 1, 18, 16)).getMinutes(), 16);
+const zRoll = m.roundClockTime(new Date(2026, 0, 1, 23, 47));
+eq('Z3 Tageswechsel 23:47 -> 00:00 Folgetag', [zRoll.getDate(), zRoll.getHours(), zRoll.getMinutes()], [2, 0, 0]);
+
 console.log('---');
 console.log(`${checks-failures}/${checks} bestanden`);
 if (failures) process.exit(1);

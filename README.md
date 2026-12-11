@@ -3,7 +3,7 @@
 Offline-fähige, installierbare TipsyLedger-App, kein Build und keine Framework-
 Abhängigkeiten. Liquid-Glass-Design in Pflaume + Kupfer (Pearl-Papier bzw.
 tiefes Pflaumen-Schwarz, Aurora-Glows, transluzente Glas-Karten,
-schwebende Tab-Pille), Hero „Gehalt zu Trinkgeld“, eigenes Logo
+schwebende Tab-Pille), Hero „Gehalt/TG Ratio“, eigenes Logo
 (`web/icons/logo.svg` → PWA-Icons).
 
 ## Zwei Betriebsarten
@@ -142,7 +142,7 @@ Safari-Browser-Freigabe.
 | Datei | Zweck |
 |---|---|
 | `index.html`, `styles.css`, `app.js` | App + Analytics |
-| `sw.js` | Network-first + Offline-Cache, API niemals cachen, Cache `tipsyledger-web-v18-stempelknopf` |
+| `sw.js` | Network-first + Offline-Cache, API niemals cachen, Cache `tipsyledger-web-v19-rundung` |
 | `manifest.webmanifest`, `icons/` | Installation + Icons |
 | `tests.js` | Node-Regressionstests |
 | `docs/V2-PLAN.md` | V2-Plan / Nicht-Ziele |
