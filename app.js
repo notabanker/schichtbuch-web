@@ -916,7 +916,7 @@ function init() {
 
   function comparisonHtml(current, previous, formatter) {
     var hasBase = previous !== null && previous !== undefined && previous > 0;
-    if (!hasBase) return '<span class="delta delta--neutral">kein Vergleich</span>';
+    if (!hasBase) return ""; /* kein Vergleich: nichts anzeigen statt Textwand */
     var comparison = compareValues(current || 0, previous);
     var direction = comparison.absolute > 0 ? "up" : comparison.absolute < 0 ? "down" : "zero";
     var arrow = comparison.absolute > 0 ? "▲" : comparison.absolute < 0 ? "▼" : "±";
@@ -927,10 +927,11 @@ function init() {
 
   function kpiTile(label, value, current, previous, formatter, variant) {
     var cls = "kpi-card" + (variant ? " " + variant : "");
+    var comparison = comparisonHtml(current, previous, formatter);
     return '<article class="' + cls + '"><p class="kpi-label">' + escapeHtml(label) + '</p>' +
       '<p class="kpi-value">' + escapeHtml(value) + '</p>' +
-      '<p class="kpi-comparison">' + comparisonHtml(current, previous, formatter) + '</p>' +
-      '<p class="kpi-sublabel">Vormonat</p></article>';
+      '<p class="kpi-comparison">' + comparison + '</p>' +
+      (comparison ? '<p class="kpi-sublabel">Vormonat</p>' : "") + "</article>";
   }
 
   function insightRow(label, value, deltaHtml) {

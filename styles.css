@@ -405,10 +405,11 @@ main {
 .mini-track { height: 5px; border-radius: 999px; background: var(--track); overflow: hidden; margin-top: 7px; }
 .mini-track span { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--brand); opacity: 0.65; }
 
-.insights-card, .breakdown-card, .chart-card { margin-top: 0; }
+.insights-card { margin-top: 12px; }
+.breakdown-card, .chart-card { margin-top: 0; }
 
 /* Prognose-Karte (nächster Monat) */
-.forecast-card { padding: 16px; margin-bottom: 12px; }
+.forecast-card { padding: 16px; margin-top: 12px; }
 .forecast-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .forecast-title { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
 .forecast-badge {
