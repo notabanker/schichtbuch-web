@@ -2973,7 +2973,6 @@ function init() {
     $("deleteExpenseBtn").classList.remove("is-armed");
     $("expenseEditorTitle").textContent = expense ? "Ausgabe bearbeiten" : "Neue Ausgabe";
     setError("expenseError", "");
-    $("eDate").value = expense ? expense.date : dateInputValue(new Date());
     $("eAmount").value = expense ? comma2String(centsOf(expense.amount)) : "";
     $("eNote").value = expense ? (expense.note || "") : "";
     renderExpenseCategoryChips();
@@ -2984,6 +2983,9 @@ function init() {
       var todayShift = shifts.filter(function (s) { return dateInputValue(new Date(s.start)) === todayKey; })[0];
       if (todayShift) presetShiftId = todayShift.id;
     }
+    var presetShift = presetShiftId ? shiftById(presetShiftId) : null;
+    $("eDate").value = expense ? expense.date :
+      (presetShift ? dateInputValue(new Date(presetShift.start)) : dateInputValue(new Date()));
     populateExpenseShiftSelect(expense ? expense.shiftId : presetShiftId);
 
     var backdrop = $("expenseBackdrop");
