@@ -1293,18 +1293,30 @@ function init() {
   function heroSplitHtml(month) {
     var quota = month.tipQuotaPercent;
     if (quota === null || quota === undefined) {
-      return '<article class="kpi-card kpi-card--hero"><p class="kpi-label">Gehalt/TG Ratio</p>' +
+      return '<article class="kpi-card kpi-card--hero"><p class="kpi-label">TG-Anteil</p>' +
         '<p class="kpi-value">–</p><p class="forecast-band">Noch keine bekannten TG-Daten</p></article>';
     }
     var tipPct = Math.max(0, Math.min(100, quota));
     var basePct = 100 - tipPct;
-    return '<article class="kpi-card kpi-card--hero"><p class="kpi-label">Gehalt/TG Ratio</p>' +
-      '<p class="kpi-value">' + escapeHtml(fmtPercent1(tipPct)) + ' <span class="hero-split-of">TG</span></p>' +
-      '<div class="split-bar" aria-hidden="true"><span class="split-base" style="width:' + basePct.toFixed(1) + '%"></span>' +
-      '<span class="split-tip" style="width:' + tipPct.toFixed(1) + '%"></span></div>' +
-      '<p class="split-legend"><span><span class="split-dot split-dot--base"></span>Gehalt ' +
-      escapeHtml(fmtPercent1(basePct)) + '</span><span><span class="split-dot split-dot--tip"></span>TG ' +
-      escapeHtml(fmtPercent1(tipPct)) + "</span></p></article>";
+    var circumference = 2 * Math.PI * 52;
+    var gap = circumference * 0.008;
+    var baseLen = Math.max(0, circumference * basePct / 100 - gap);
+    var tipLen = Math.max(0, circumference * tipPct / 100 - gap);
+    return '<article class="kpi-card kpi-card--hero"><p class="kpi-label">TG-Anteil</p>' +
+      '<div class="hero-split-layout">' +
+      '<div class="hero-donut-wrap"><svg class="hero-donut" viewBox="0 0 120 120" role="img" aria-label="Gehalt ' +
+      escapeHtml(fmtPercent1(basePct)) + ", Trinkgeld " + escapeHtml(fmtPercent1(tipPct)) + '">' +
+      '<circle class="donut-track" cx="60" cy="60" r="52"></circle>' +
+      '<circle class="donut-base" cx="60" cy="60" r="52" stroke-dasharray="' + baseLen.toFixed(1) + " " +
+      circumference.toFixed(1) + '"></circle>' +
+      '<circle class="donut-tip" cx="60" cy="60" r="52" stroke-dasharray="' + tipLen.toFixed(1) + " " +
+      circumference.toFixed(1) + '" stroke-dashoffset="' + (-baseLen).toFixed(1) + '"></circle></svg>' +
+      '<div class="hero-donut-center" aria-hidden="true"><span class="hero-donut-value">' +
+      escapeHtml(fmtPercent1(tipPct)) + '</span><span class="hero-donut-sub">TG</span></div></div>' +
+      '<div class="hero-legend">' +
+      '<span><span class="split-dot split-dot--base"></span>Gehalt ' + escapeHtml(fmtPercent1(basePct)) + "</span>" +
+      '<span><span class="split-dot split-dot--tip"></span>TG ' + escapeHtml(fmtPercent1(tipPct)) + "</span>" +
+      "</div></div></article>";
   }
   function kpiTile(label, value, current, previous, formatter, variant) {
     var cls = "kpi-card" + (variant ? " " + variant : "");

@@ -3,7 +3,7 @@
 Offline-fähige, installierbare TipsyLedger-App, kein Build und keine Framework-
 Abhängigkeiten. Liquid-Glass-Design in Pflaume + Kupfer (Pearl-Papier bzw.
 tiefes Pflaumen-Schwarz, Aurora-Glows, transluzente Glas-Karten,
-schwebende Tab-Pille), Hero „Gehalt/TG Ratio“, eigenes Logo
+schwebende Tab-Pille), Hero „TG-Anteil“ (Donut-Chart Lohn/TG), eigenes Logo
 (`web/icons/logo.svg` → PWA-Icons).
 
 ## Zwei Betriebsarten
