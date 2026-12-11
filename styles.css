@@ -1279,3 +1279,35 @@ main {
 .expense-prompt-hint { font-size: 13.5px; color: var(--secondary-label); margin-top: 3px; text-wrap: pretty; }
 .expense-prompt-btns { display: flex; gap: 10px; margin-top: 12px; }
 .expense-prompt-btns .button { flex: 1; min-height: 54px; }
+
+/* Kalender (Monatsanalyse) */
+.cal-card { padding: 12px; }
+.cal-weekdays, .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.cal-weekdays span { text-align: center; font-size: 11px; font-weight: 650; color: var(--secondary-label); padding: 4px 0 6px; }
+.cal-cell {
+  min-height: 52px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  color: var(--secondary-label);
+  transition-property: transform, background-color;
+  transition-duration: 130ms;
+  transition-timing-function: ease-out;
+}
+.cal-cell:active { transform: scale(0.94); }
+.cal-cell--blank { visibility: hidden; }
+.cal-cell.has-shift {
+  background: var(--glass-bg);
+  border-color: var(--glass-border);
+  color: var(--label);
+  box-shadow: inset 0 1px 0 var(--glass-hi);
+}
+.cal-cell.is-today { border-color: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.cal-cell--best {
+  background: linear-gradient(145deg, rgba(194, 109, 61, 0.30), rgba(194, 109, 61, 0.14));
+  border-color: rgba(194, 109, 61, 0.55);
+}
+.cal-day { font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.cal-amount { font-size: 11px; font-weight: 750; color: var(--gold); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cal-cell--best .cal-day::after { content: " 🔥"; font-size: 10px; }
+.cal-legend { font-size: 12px; color: var(--secondary-label); margin-top: 10px; text-align: center; }

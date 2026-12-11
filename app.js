@@ -525,6 +525,29 @@ function roundClockTime(date) {
   return d;
 }
 
+/* Kalender-Matrix eines Monats: null = Füllzelle vor dem 1. (Montag-Start). */
+function calendarMonth(shifts, year, monthIndex) {
+  var first = new Date(year, monthIndex, 1);
+  var offset = (first.getDay() + 6) % 7;
+  var daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+  var byDay = {};
+  shiftsInMonth(shifts, year, monthIndex).forEach(function (shift) {
+    var key = dateInputValue(new Date(shift.start));
+    var calc = calcShift(shift);
+    if (!byDay[key]) byDay[key] = { tipCents: 0, totalCents: 0, count: 0, shiftId: shift.id || null };
+    byDay[key].tipCents += calc.tipCents;
+    byDay[key].totalCents += calc.totalCents;
+    byDay[key].count += 1;
+  });
+  var cells = [];
+  for (var i = 0; i < offset; i++) cells.push(null);
+  for (var day = 1; day <= daysInMonth; day++) {
+    var dateStr = year + "-" + pad2(monthIndex + 1) + "-" + pad2(day);
+    cells.push(Object.assign({ date: dateStr, day: day, tipCents: 0, totalCents: 0, count: 0, shiftId: null }, byDay[dateStr] || {}));
+  }
+  return cells;
+}
+
 function mondayStart(date) {
   var day = new Date(date.getFullYear(), date.getMonth(), date.getDate());
   var daysSinceMonday = (day.getDay() + 6) % 7;
@@ -1117,7 +1140,7 @@ if (typeof module !== "undefined" && module.exports) {
     grossMinutesBetween: grossMinutesBetween, csvExport: csvExport, makeBackup: makeBackup,
     parseBackup: parseBackup, mergeImport: mergeImport, validateRecord: validateRecord,
     localDateTime: localDateTime, lastSixMonths: lastSixMonths,
-    breakdownMonth: breakdownMonth, compareValues: compareValues, monthlySeries: monthlySeries, forecastNextMonth: forecastNextMonth, yearReview: yearReview, shouldShowOnboarding: shouldShowOnboarding, tipRecords: tipRecords, brokenTipRecords: brokenTipRecords, goalProgress: goalProgress, roundClockTime: roundClockTime,
+    breakdownMonth: breakdownMonth, compareValues: compareValues, monthlySeries: monthlySeries, forecastNextMonth: forecastNextMonth, yearReview: yearReview, shouldShowOnboarding: shouldShowOnboarding, tipRecords: tipRecords, brokenTipRecords: brokenTipRecords, goalProgress: goalProgress, roundClockTime: roundClockTime, calendarMonth: calendarMonth,
     weeksInMonth: weeksInMonth, weekdayBreakdown: weekdayBreakdown, locationBreakdown: locationBreakdown,
     dailyTotals: dailyTotals, highlights: highlights, csvExportMonth: csvExportMonth,
     shiftsInMonth: shiftsInMonth, monthFromKey: monthFromKey,
@@ -1469,6 +1492,41 @@ function init() {
     return hoursWeek && hoursWeek.getAttribute("aria-selected") === "true" ? "week" : "month";
   }
 
+  function eurShort(cents) {
+    if (amountsHidden) return "***";
+    return new Intl.NumberFormat("de-DE", { maximumFractionDigits: 0 }).format(cents / 100) + " \u20ac";
+  }
+  function renderCalendar(monthDate) {
+    var grid = $("calGrid");
+    if (!grid) return;
+    var cells = calendarMonth(shifts, monthDate.getFullYear(), monthDate.getMonth());
+    var todayKey = dateInputValue(new Date());
+    var bestTip = 0;
+    cells.forEach(function (cell) { if (cell && cell.tipCents > bestTip) bestTip = cell.tipCents; });
+    grid.innerHTML = cells.map(function (cell) {
+      if (!cell) return '<span class="cal-cell cal-cell--blank" aria-hidden="true"></span>';
+      var cls = "cal-cell" + (cell.count > 0 ? " has-shift" : "") +
+        (cell.date === todayKey ? " is-today" : "") +
+        (bestTip > 0 && cell.tipCents === bestTip ? " cal-cell--best" : "");
+      var label = fmtDateDE(localDateTime(cell.date, "12:00", 0)) +
+        (cell.count > 0 ? ", Trinkgeld " + fmtEUR(cell.tipCents) : ", keine Schicht") +
+        (bestTip > 0 && cell.tipCents === bestTip ? ", bester Tag des Monats" : "");
+      return '<button type="button" class="' + cls + '" data-cal-date="' + cell.date + '" aria-label="' + escapeHtml(label) + '">' +
+        '<span class="cal-day">' + cell.day + "</span>" +
+        (cell.count > 0 ? '<span class="cal-amount">' + escapeHtml(eurShort(cell.tipCents)) + "</span>" : "") +
+        "</button>";
+    }).join("");
+  }
+  $("calGrid").addEventListener("click", function (event) {
+    var cell = event.target.closest("[data-cal-date]");
+    if (!cell) return;
+    var dateStr = cell.getAttribute("data-cal-date");
+    var dayShifts = shifts.filter(function (s) { return dateInputValue(new Date(s.start)) === dateStr; });
+    dayShifts.sort(function (a, b) { return new Date(a.start) - new Date(b.start); });
+    if (dayShifts.length) openEditor(dayShifts[0]);
+    else openEditor(null, dateStr);
+  });
+
   function renderAnalytics(granularity) {
     var monthDate = analyticsMonth;
     var year = monthDate.getFullYear(), monthIndex = monthDate.getMonth();
@@ -1478,6 +1536,7 @@ function init() {
     document.getElementById("analyticsMonthTitle").textContent = monthLabel(monthKeyOf(monthDate));
     document.getElementById("analyticsEmpty").hidden = shifts.length > 0;
     document.getElementById("analyticsContent").hidden = shifts.length === 0;
+    renderCalendar(monthDate);
     renderBreakdown(month, previous);
     renderChartC1(monthDate);
     renderChartC2(monthDate);
@@ -1938,7 +1997,7 @@ function init() {
     $("fTipCardWrap").classList.toggle("is-disabled", unknown);
     $("fTipSeparateWrap").classList.toggle("is-disabled", unknown);
   }
-  function openEditor(shift) {
+  function openEditor(shift, presetDateStr) {
     editingId = shift ? shift.id : null;
     deleteArmed = false;
     $("deleteShiftBtn").hidden = !shift;
@@ -1971,7 +2030,7 @@ function init() {
       $("fLocation").value = shift.location || "";
       $("fNote").value = shift.note || "";
     } else {
-      $("fDate").value = dateInputValue(new Date());
+      $("fDate").value = presetDateStr || dateInputValue(new Date());
       $("fStart").value = settings.lastStart || "18:00";
       $("fEnd").value = settings.lastEnd || "02:00";
       $("fBreak").value = String(settings.defaultBreakMinutes || 0);

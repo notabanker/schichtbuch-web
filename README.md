@@ -62,7 +62,8 @@ Prognose-Zeile im Verlauf-Chart („Verlauf & Prognose“);
 effektiver Stundenlohn inkl. Trinkgeld; Ø-Werte; Trinkgeldquote;
 Arbeitstage; letzte Schichten.
 
-**Analyse – eigene Monatsseite** – Monat `‹ ›` + Heute; Aufschlüsselung
+**Analyse – eigene Monatsseite** – Monat `‹ ›` + Heute; Kalender (TG pro Tag,
+🔥 = bester Tag, Tippen öffnet die Schicht bzw. neue Schicht mit Datum); Aufschlüsselung
 Gesamtverdienst, Grundlohn, Trinkgeld bar/Karte/gesamt, Schichten,
 Arbeitstage, Stunden, effektiver Stundenlohn, Trinkgeldquote,
 Ø Trinkgeld/Schicht, Ø Gesamt/Schicht (je Δ); Charts **C1–C4**;
@@ -146,7 +147,7 @@ Safari-Browser-Freigabe.
 | Datei | Zweck |
 |---|---|
 | `index.html`, `styles.css`, `app.js` | App + Analytics |
-| `sw.js` | Network-first + Offline-Cache, API niemals cachen, Cache `tipsyledger-web-v23-ausgabenprompt` |
+| `sw.js` | Network-first + Offline-Cache, API niemals cachen, Cache `tipsyledger-web-v24-kalender` |
 | `manifest.webmanifest`, `icons/` | Installation + Icons |
 | `tests.js` | Node-Regressionstests |
 | `docs/V2-PLAN.md` | V2-Plan / Nicht-Ziele |

@@ -301,6 +301,17 @@ eq('T1 TG brutto', toCalc.tipGrossCents, 5000);
 eq('T2 Tip-Out bei TG gekappt', m.calcShift(shift({ hourlyWage: '0.00', tipCash: '10.00', tipOut: '99.00' })).tipCents, 0);
 eq('T3 validate Tip-Out negativ', m.validateRecord(shift({ tipOut: '-5,00' })), 'Bitte einen gültigen Tip-Out eingeben.');
 
+
+/* Kalender-Matrix (C1–C3) */
+const calJan = m.calendarMonth([], 2026, 0);
+eq('C1 Vorspann Mo-Offset (Do=3)', calJan.slice(0, 3), [null, null, null]);
+eq('C1 erster Tag ist der 1.', calJan[3].day, 1);
+eq('C1 31 Tage im Januar', calJan.filter(Boolean).length, 31);
+const calShifts = [Object.assign(tipShift('c9', '2026-01-05', 40), { hourlyWage: '10.00' })];
+const calDay = m.calendarMonth(calShifts, 2026, 0).find((c) => c && c.date === '2026-01-05');
+eq('C2 Tag mit Schicht summiert TG', [calDay.count, calDay.tipCents], [1, 4000]);
+eq('C2 Tag ohne Schicht leer', m.calendarMonth(calShifts, 2026, 0).find((c) => c && c.date === '2026-01-06').count, 0);
+
 console.log('---');
 console.log(`${checks-failures}/${checks} bestanden`);
 if (failures) process.exit(1);
