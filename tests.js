@@ -242,6 +242,28 @@ eq('O1 frisch -> anzeigen', m.shouldShowOnboarding({ onboardedAt: null, hasShift
 eq('O2 erledigt -> nicht anzeigen', m.shouldShowOnboarding({ onboardedAt: '2026-01-01T00:00:00.000Z', hasShifts: false, hasVenues: false, hasTemplates: false }), false);
 eq('O3 Bestand -> nicht anzeigen', m.shouldShowOnboarding({ onboardedAt: null, hasShifts: true, hasVenues: false, hasTemplates: false }), false);
 
+
+/* Trinkgeld-Rekorde + Streaks (R1–R4) */
+function tipShift(id, dateStr, tipEuro) {
+  return shift({ id: id, start: m.localDateTime(dateStr, '18:00', 0).toISOString(),
+    end: m.localDateTime(dateStr, '20:00', 0).toISOString(), breakMinutes: 0,
+    hourlyWage: '0.00', tipCash: tipEuro + '.00', tipCard: '0.00' });
+}
+const trShifts = [tipShift('r1', '2026-03-10', 30), tipShift('r2', '2026-03-11', 50), tipShift('r3', '2026-03-12', 20)];
+const trNow = new Date(2026, 2, 12, 21, 0);
+const tr = m.tipRecords(trShifts, trNow);
+eq('R1 beste Schicht', tr.bestShift && tr.bestShift.tipCents, 5000);
+eq('R1 bester Tag', tr.bestDay && tr.bestDay.date, '2026-03-11');
+eq('R1 bestes €/h', tr.bestHourly && tr.bestHourly.centsPerHour, 2500);
+eq('R1 bester Monat', tr.bestMonth && tr.bestMonth.key, '2026-03');
+eq('R2 aktuelle Serie 3', tr.currentStreakDays, 3);
+eq('R2 längste Serie 3', tr.longestStreakDays, 3);
+const rCandidate = tipShift('r4', '2026-03-13', 80);
+eq('R3 Rekord gebrochen (alle drei)', m.brokenTipRecords(rCandidate, trShifts), ['shift', 'day', 'hourly']);
+eq('R3 unbekannt bricht nie', m.brokenTipRecords(Object.assign({}, rCandidate, { tipUnknown: true }), trShifts), []);
+eq('R3 schwache Schicht bricht nichts', m.brokenTipRecords(tipShift('r5', '2026-03-13', 5), trShifts), []);
+eq('R4 Serie gerissen (2 Tage später)', m.tipRecords(trShifts, new Date(2026, 2, 15, 12, 0)).currentStreakDays, 0);
+
 console.log('---');
 console.log(`${checks-failures}/${checks} bestanden`);
 if (failures) process.exit(1);

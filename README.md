@@ -71,7 +71,12 @@ geräteübergreifend synchronisiert; Abbrechen lässt die Uhr weiterlaufen).
 **Quick Entry** – der + -Button startet einen geführten Flow (Vorlage →
 Anfangszeit → Endzeit mit „Jetzt beendet“ + Pausen-Chips → Laden →
 Stundenlohn/Trinkgeld → Prüfen → Speichern mit Erfolgs-Screen);
-„Ausführlich erfassen …“ öffnet das klassische Sheet.
+„Ausführlich erfassen …“ öffnet das klassische Sheet. Vorlagen erscheinen
+als Buttons unter der Stempelkarte und werden im Flow nach Uhrzeit
+vorgeschlagen. **Trinkgeld-Rekorde** – eigene Dashboard-Karte mit 🔥:
+bester Tag, beste Schicht, bestes €/h, Serie (aktuelle/längste), bester
+Monat; neue Rekorde werden beim Speichern gefeiert (Banner + Konfetti im
+Quick Entry, Toast im Editor).
 
 **Schichten erfassen** – Datum, Beginn, Ende (Folgetag automatisch), Pause,
 Trinkgeld **gesamt** oder **bar/Karte getrennt**, optional
@@ -131,7 +136,7 @@ Safari-Browser-Freigabe.
 | Datei | Zweck |
 |---|---|
 | `index.html`, `styles.css`, `app.js` | App + Analytics |
-| `sw.js` | Network-first + Offline-Cache, API niemals cachen, Cache `tipsyledger-web-v14-onboarding` |
+| `sw.js` | Network-first + Offline-Cache, API niemals cachen, Cache `tipsyledger-web-v15-tiprekorde` |
 | `manifest.webmanifest`, `icons/` | Installation + Icons |
 | `tests.js` | Node-Regressionstests |
 | `docs/V2-PLAN.md` | V2-Plan / Nicht-Ziele |

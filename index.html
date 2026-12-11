@@ -34,12 +34,14 @@
     <!-- Übersicht -->
     <section class="view is-active" data-view="uebersicht" aria-label="Übersicht">
       <div class="card clock-card" id="clockCard"></div>
+      <div class="template-shortcuts" id="templateShortcuts" hidden></div>
       <div class="month-nav" aria-label="Monat wechseln">
         <button type="button" class="month-step" id="dashPrev" aria-label="Vorheriger Monat">‹</button>
         <div class="month-nav-title"><h2 id="dashboardMonthTitle"></h2><button type="button" class="today-link" id="dashToday">Heute</button></div>
         <button type="button" class="month-step" id="dashNext" aria-label="Nächster Monat">›</button>
       </div>
       <div class="kpi-grid" id="kpiGrid"></div>
+      <div class="card tip-card" id="tipCard" hidden></div>
 
       <div id="dashboardMonthSection" hidden>
         <div class="card forecast-card" id="forecastCard" hidden></div>
@@ -462,6 +464,8 @@
           <div class="card"><div id="quickSummary"></div></div>
         </div>
         <div id="quickDone" hidden>
+          <div class="record-banner" id="quickRecordBanner" hidden></div>
+          <div class="confetti" id="quickConfetti" aria-hidden="true"></div>
           <div class="quick-done-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5L19.5 7"/></svg></div>
           <h2 class="quick-title quick-title--center">Schicht gespeichert</h2>
           <div class="card"><div id="quickDoneSummary"></div></div>
@@ -498,6 +502,8 @@
       <button type="button" class="button row-button--destructive sheet-delete" id="deleteExpenseBtn" hidden>Ausgabe löschen</button>
     </form>
   </div>
+
+  <div class="record-toast" id="recordToast" hidden></div>
 
   <script src="app.js"></script>
 </body>

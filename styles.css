@@ -1100,3 +1100,82 @@ main {
 .ob-swatches { width: 100%; justify-content: flex-start; margin-top: 10px; }
 .quick-field .ob-time { margin-top: 10px; }
 .stars-inline { font-weight: 700; }
+
+/* Trinkgeld-Rekorde + Vorlagen-Shortcuts */
+.tip-card { padding: 16px; margin-top: 12px; }
+.tip-head { display: flex; align-items: center; justify-content: space-between; }
+.tip-title { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+.tip-flame { font-size: 20px; filter: drop-shadow(0 2px 6px rgba(217, 110, 50, 0.55)); }
+.tip-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.tip-tile {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 14px;
+  padding: 12px 14px;
+  box-shadow: inset 0 1px 0 var(--glass-hi);
+}
+.tip-tile--record {
+  border-color: rgba(194, 109, 61, 0.60);
+  box-shadow: inset 0 1px 0 var(--glass-hi), 0 0 0 1px rgba(194, 109, 61, 0.25), 0 6px 18px rgba(194, 109, 61, 0.18);
+}
+.tip-tile-label { font-size: 12px; font-weight: 650; color: var(--secondary-label); }
+.tip-tile-value { font-size: 21px; font-weight: 750; letter-spacing: -0.01em; margin-top: 2px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tip-tile-sub { font-size: 12px; color: var(--secondary-label); margin-top: 1px; }
+.tip-month-row { font-size: 13px; color: var(--secondary-label); border-top: 0.5px solid var(--separator); margin-top: 12px; padding-top: 10px; font-variant-numeric: tabular-nums; }
+.template-shortcuts { display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 12px; margin: 0 -2px; }
+.tpl-shortcut {
+  flex: 0 0 auto;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  min-height: 56px; padding: 10px 16px;
+  border-radius: 16px;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-card);
+  text-align: left;
+  transition-property: transform, background-color;
+  transition-duration: 130ms;
+  transition-timing-function: ease-out;
+}
+.tpl-shortcut:active { transform: scale(0.96); }
+.tpl-shortcut-label { font-size: 15px; font-weight: 700; }
+.tpl-shortcut-sub { font-size: 12px; color: var(--secondary-label); }
+.tpl-badge {
+  display: inline-block; margin-left: 8px; vertical-align: 2px;
+  font-size: 10.5px; font-weight: 800; color: #FFF3E4;
+  background: var(--gold-fill); padding: 2px 8px; border-radius: 999px;
+}
+.record-banner {
+  margin: 0 0 14px; padding: 14px 16px; border-radius: 16px;
+  text-align: center; font-size: 16px; font-weight: 750; color: #FFF3E4;
+  background: linear-gradient(135deg, #8A4B24, #C2703D);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 10px 24px rgba(194, 109, 61, 0.35);
+  animation: record-pulse 900ms ease-in-out 2;
+}
+@keyframes record-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03); } }
+#quickDone { position: relative; }
+.confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.confetti span { position: absolute; top: -14px; width: 8px; height: 13px; border-radius: 2px; opacity: 0; animation: confetti-fall 950ms ease-in forwards; }
+@keyframes confetti-fall { 12% { opacity: 1; } 100% { transform: translateY(340px) rotate(560deg); opacity: 0; } }
+.record-toast {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translate(-50%, -16px);
+  z-index: 80;
+  max-width: calc(100vw - 32px);
+  padding: 13px 20px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #8A4B24, #C2703D);
+  color: #FFF3E4;
+  font-size: 15px; font-weight: 750; text-align: center;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 16px 36px rgba(70, 26, 58, 0.40);
+  opacity: 0;
+  transition-property: opacity, transform;
+  transition-duration: 320ms;
+  transition-timing-function: ease-out;
+}
+.record-toast.is-show { opacity: 1; transform: translate(-50%, 0); }
+@media (prefers-reduced-motion: reduce) {
+  .record-banner { animation: none; }
+  .confetti span { animation: none; }
+}

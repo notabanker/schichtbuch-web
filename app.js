@@ -401,6 +401,81 @@ function shouldShowOnboarding(state) {
   return !state.onboardedAt && !state.hasShifts && !state.hasVenues && !state.hasTemplates;
 }
 
+/* Trinkgeld-Rekorde + Streaks (rein). TG-Metriken nur über bekannte Schichten. */
+function tipRecords(shifts, now) {
+  var nowDate = now || new Date();
+  var known = shifts.filter(function (shift) { return !shift.tipUnknown; });
+  var result = {
+    bestDay: null, bestShift: null, bestHourly: null, bestMonth: null,
+    currentStreakDays: 0, longestStreakDays: 0, knownShiftCount: known.length
+  };
+  var dayTips = {}, monthTips = {};
+  known.forEach(function (shift) {
+    var calc = calcShift(shift);
+    var start = new Date(shift.start);
+    var dateKey = dateInputValue(start);
+    dayTips[dateKey] = (dayTips[dateKey] || 0) + calc.tipCents;
+    var mk = monthShiftKey(start.getFullYear(), start.getMonth());
+    monthTips[mk] = (monthTips[mk] || 0) + calc.tipCents;
+    if (!result.bestShift || calc.tipCents > result.bestShift.tipCents) {
+      result.bestShift = { id: shift.id || null, date: dateKey, tipCents: calc.tipCents };
+    }
+    if (calc.netMinutes > 0) {
+      var perHour = Math.round(calc.tipCents * 60 / calc.netMinutes);
+      if (!result.bestHourly || perHour > result.bestHourly.centsPerHour) {
+        result.bestHourly = { id: shift.id || null, date: dateKey, centsPerHour: perHour, tipCents: calc.tipCents, netMinutes: calc.netMinutes };
+      }
+    }
+  });
+  Object.keys(dayTips).sort().forEach(function (key) {
+    if (!result.bestDay || dayTips[key] > result.bestDay.tipCents) result.bestDay = { date: key, tipCents: dayTips[key] };
+  });
+  Object.keys(monthTips).sort().forEach(function (key) {
+    if (!result.bestMonth || monthTips[key] > result.bestMonth.tipCents) result.bestMonth = { key: key, tipCents: monthTips[key] };
+  });
+  var days = {};
+  shifts.forEach(function (shift) { days[dateInputValue(new Date(shift.start))] = true; });
+  var sorted = Object.keys(days).sort();
+  var longest = 0, run = 0, prevTime = null;
+  sorted.forEach(function (key) {
+    var t = new Date(key + "T12:00:00").getTime();
+    run = (prevTime !== null && Math.round((t - prevTime) / 86400000) === 1) ? run + 1 : 1;
+    if (run > longest) longest = run;
+    prevTime = t;
+  });
+  result.longestStreakDays = longest;
+  var todayKey = dateInputValue(nowDate);
+  var yesterday = new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate() - 1);
+  var yesterdayKey = dateInputValue(yesterday);
+  var endKey = days[todayKey] ? todayKey : (days[yesterdayKey] ? yesterdayKey : null);
+  if (endKey) {
+    var current = 0;
+    var cursor = new Date(endKey + "T12:00:00");
+    while (days[dateInputValue(cursor)]) {
+      current += 1;
+      cursor = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() - 1);
+    }
+    result.currentStreakDays = current;
+  }
+  return result;
+}
+
+function brokenTipRecords(candidate, existingShifts) {
+  if (!candidate || candidate.tipUnknown) return [];
+  var when = new Date(candidate.start);
+  var before = tipRecords(existingShifts, when);
+  var after = tipRecords(existingShifts.concat([candidate]), when);
+  var candidateDate = dateInputValue(when);
+  var broken = [];
+  if (before.bestShift && after.bestShift && after.bestShift.id === candidate.id &&
+      after.bestShift.tipCents > before.bestShift.tipCents) broken.push("shift");
+  if (before.bestDay && after.bestDay && after.bestDay.date === candidateDate &&
+      after.bestDay.tipCents > before.bestDay.tipCents) broken.push("day");
+  if (before.bestHourly && after.bestHourly && after.bestHourly.id === candidate.id &&
+      after.bestHourly.centsPerHour > before.bestHourly.centsPerHour) broken.push("hourly");
+  return broken;
+}
+
 function mondayStart(date) {
   var day = new Date(date.getFullYear(), date.getMonth(), date.getDate());
   var daysSinceMonday = (day.getDay() + 6) % 7;
@@ -979,7 +1054,7 @@ if (typeof module !== "undefined" && module.exports) {
     grossMinutesBetween: grossMinutesBetween, csvExport: csvExport, makeBackup: makeBackup,
     parseBackup: parseBackup, mergeImport: mergeImport, validateRecord: validateRecord,
     localDateTime: localDateTime, lastSixMonths: lastSixMonths,
-    breakdownMonth: breakdownMonth, compareValues: compareValues, monthlySeries: monthlySeries, forecastNextMonth: forecastNextMonth, yearReview: yearReview, shouldShowOnboarding: shouldShowOnboarding,
+    breakdownMonth: breakdownMonth, compareValues: compareValues, monthlySeries: monthlySeries, forecastNextMonth: forecastNextMonth, yearReview: yearReview, shouldShowOnboarding: shouldShowOnboarding, tipRecords: tipRecords, brokenTipRecords: brokenTipRecords,
     weeksInMonth: weeksInMonth, weekdayBreakdown: weekdayBreakdown, locationBreakdown: locationBreakdown,
     dailyTotals: dailyTotals, highlights: highlights, csvExportMonth: csvExportMonth,
     shiftsInMonth: shiftsInMonth, monthFromKey: monthFromKey,
@@ -1394,6 +1469,57 @@ function init() {
   $("wrapToday").addEventListener("click", function () { wrappedYear = new Date().getFullYear(); renderWrapped(); });
   $("openWrappedBtn").addEventListener("click", function () { switchView("rueckblick"); renderWrapped(); });
 
+  var RECORD_LABELS = { shift: "Beste Schicht", day: "Bester Tag", hourly: "Bestes €/h" };
+  function recordLabelsText(broken) {
+    return broken.map(function (key) { return RECORD_LABELS[key] || key; }).join(" · ");
+  }
+  function showRecordToast(broken) {
+    var toast = $("recordToast");
+    if (!toast || !broken.length) return;
+    toast.textContent = "🔥 Neuer Rekord: " + recordLabelsText(broken) + "!";
+    toast.hidden = false;
+    requestAnimationFrame(function () { toast.classList.add("is-show"); });
+    setTimeout(function () {
+      toast.classList.remove("is-show");
+      setTimeout(function () { toast.hidden = true; }, 350);
+    }, 3400);
+  }
+  function spawnConfetti() {
+    var box = $("quickConfetti");
+    if (!box) return;
+    var colors = ["#C2703D", "#5B2A4A", "#D98E5F", "#8E6FB8", "#F2EBEE"];
+    var html = "";
+    for (var i = 0; i < 18; i++) {
+      html += '<span style="left:' + Math.round(Math.random() * 100) + "%;background:" +
+        colors[i % colors.length] + ";animation-delay:" + Math.round(Math.random() * 350) + 'ms"></span>';
+    }
+    box.innerHTML = html;
+  }
+  function tipTile(label, value, sub, glow) {
+    return '<div class="tip-tile' + (glow ? " tip-tile--record" : "") + '"><p class="tip-tile-label">' +
+      (glow ? "🔥 " : "") + escapeHtml(label) + '</p><p class="tip-tile-value">' +
+      escapeHtml(value) + '</p><p class="tip-tile-sub">' + escapeHtml(sub) + "</p></div>";
+  }
+  function renderTipCard() {
+    var card = $("tipCard");
+    if (!card) return;
+    var r = tipRecords(shifts, new Date());
+    if (!r.bestShift) { card.hidden = true; card.innerHTML = ""; return; }
+    card.hidden = false;
+    var streakText = r.currentStreakDays > 0 ? r.currentStreakDays : r.longestStreakDays;
+    card.innerHTML =
+      '<div class="tip-head"><h3 class="tip-title">Trinkgeld-Rekorde</h3><span class="tip-flame" aria-hidden="true">🔥</span></div>' +
+      '<div class="tip-grid">' +
+      tipTile("Bester Tag", fmtEUR(r.bestDay.tipCents), fmtDateShortDE(localDateTime(r.bestDay.date, "12:00", 0)), true) +
+      tipTile("Beste Schicht", fmtEUR(r.bestShift.tipCents), fmtDateShortDE(localDateTime(r.bestShift.date, "12:00", 0)), true) +
+      tipTile("Bestes €/h", fmtEUR(r.bestHourly.centsPerHour) + "/h", fmtDateShortDE(localDateTime(r.bestHourly.date, "12:00", 0)), false) +
+      tipTile("Serie", "🔥 " + streakText + (streakText === 1 ? " Tag" : " Tage"),
+        r.currentStreakDays > 0 ? "läuft gerade" : "längste Serie: " + r.longestStreakDays, r.currentStreakDays >= 3) +
+      "</div>" +
+      (r.bestMonth ? '<p class="tip-month-row">Bester Monat: <strong>' + escapeHtml(monthLabel(r.bestMonth.key)) +
+        "</strong> · " + escapeHtml(fmtEUR(r.bestMonth.tipCents)) + " TG</p>" : "");
+  }
+
   function renderForecastCard(forecast) {
     var card = $("forecastCard");
     if (!card) return;
@@ -1440,6 +1566,7 @@ function init() {
       kpiTile("Stunden", fmtHours(month.netMinutes), month.netMinutes, previous.netMinutes, fmtHours),
       kpiTile("Schichten", String(month.count), month.count, previous.count, function (v) { return String(Math.round(v)); })
     ].join("");
+    renderTipCard();
     document.getElementById("dashboardEmpty").hidden = anyData;
     document.getElementById("dashboardMonthSection").hidden = !anyData;
     var forecast = forecastNextMonth(shifts, expenses, year, monthIndex, new Date());
@@ -1553,6 +1680,7 @@ function init() {
     renderVenuesSettings();
     renderTemplatesSettings();
     renderWrapped();
+    renderTemplateShortcuts();
     renderAnalytics(granularity || currentHoursGranularity());
     maybeShowOnboarding();
   }
@@ -1764,6 +1892,7 @@ function init() {
       updatedAt: nowIso
     };
 
+    var brokenRecords = brokenTipRecords(record, shifts.filter(function (s) { return s.id !== record.id; }));
     if (existing) {
       shifts = shifts.map(function (s) { return s.id === record.id ? record : s; });
     } else {
@@ -1775,7 +1904,30 @@ function init() {
     saveShifts(shifts);
     closeEditor();
     render();
+    if (brokenRecords.length) showRecordToast(brokenRecords);
   }
+
+  function renderTemplateShortcuts() {
+    var wrap = $("templateShortcuts");
+    if (!wrap) return;
+    if (!shiftTemplates.length) { wrap.hidden = true; wrap.innerHTML = ""; return; }
+    wrap.hidden = false;
+    wrap.innerHTML = shiftTemplates.map(function (tpl) {
+      var venue = tpl.venueId ? venueById(tpl.venueId) : null;
+      return '<button type="button" class="tpl-shortcut" data-tpl-shortcut="' + escapeHtml(tpl.id) + '">' +
+        '<span class="tpl-shortcut-label">' + escapeHtml(tpl.label) + "</span>" +
+        '<span class="tpl-shortcut-sub">' + minutesLabel(tpl.startMinutes) + "–" + minutesLabel(tpl.endMinutes) +
+        (venue ? " · " + escapeHtml(venue.name) : "") + "</span></button>";
+    }).join("");
+  }
+  $("templateShortcuts").addEventListener("click", function (event) {
+    var btn = event.target.closest("[data-tpl-shortcut]");
+    if (!btn) return;
+    var tpl = shiftTemplates.filter(function (t) { return t.id === btn.getAttribute("data-tpl-shortcut"); })[0];
+    if (!tpl) return;
+    openQuickFlow();
+    applyQuickTemplate(tpl);
+  });
 
   /* ----- Stempeluhr (Clock-In/Out) ----- */
   function formatElapsed(ms) {
@@ -1999,6 +2151,7 @@ function init() {
   var quickStartDateStr = null;
   var quickEndDateStr = null;
   var quickFromClock = false;
+  var quickTemplateExplicit = false;
   function setQuickError(text) {
     var el = $("quickError");
     el.textContent = text || "";
@@ -2014,13 +2167,29 @@ function init() {
         (v === 0 ? "Keine" : v + " Min.") + "</button>";
     }).join("");
   }
+  function suggestTemplate() {
+    if (!shiftTemplates.length) return null;
+    var now = new Date();
+    var nowMinutes = now.getHours() * 60 + now.getMinutes();
+    var best = null, bestDist = Infinity;
+    shiftTemplates.forEach(function (tpl) {
+      var dist = Math.abs(tpl.startMinutes - nowMinutes);
+      var circular = Math.min(dist, 1440 - dist);
+      if (circular < bestDist) { bestDist = circular; best = tpl; }
+    });
+    return best;
+  }
   function renderQuickTemplates() {
+    var suggested = suggestTemplate();
     var html = '<button type="button" class="chip quick-chip is-selected" data-quick-free>Frei eintragen</button>';
     shiftTemplates.forEach(function (tpl) {
       var venue = tpl.venueId ? venueById(tpl.venueId) : null;
-      html += '<button type="button" class="chip quick-chip" data-tpl="' + escapeHtml(tpl.id) + '">' +
+      var isSuggested = suggested && suggested.id === tpl.id;
+      html += '<button type="button" class="chip quick-chip' + (isSuggested ? " is-suggested" : "") +
+        '" data-tpl="' + escapeHtml(tpl.id) + '">' +
         escapeHtml(tpl.label) + " · " + minutesLabel(tpl.startMinutes) + "–" + minutesLabel(tpl.endMinutes) +
-        (venue ? " · " + escapeHtml(venue.name) : "") + "</button>";
+        (venue ? " · " + escapeHtml(venue.name) : "") +
+        (isSuggested ? '<span class="tpl-badge">Vorschlag</span>' : "") + "</button>";
     });
     $("quickTemplates").innerHTML = html;
   }
@@ -2075,6 +2244,7 @@ function init() {
   }
   function openQuickFlow(opts) {
     opts = opts || {};
+    quickTemplateExplicit = false;
     quickSavedId = null;
     quickFromClock = !!opts.fromClock;
     quickStartDateStr = opts.startDateStr || dateInputValue(new Date());
@@ -2178,6 +2348,7 @@ function init() {
     if (!record) { setQuickError("Bitte Zeiten und Beträge prüfen."); return; }
     var error = validateRecord(record);
     if (error) { setQuickError(error); return; }
+    var broken = brokenTipRecords(record, shifts);
     shifts.push(record);
     settings.lastStart = $("qStart").value;
     settings.lastEnd = $("qEnd").value;
@@ -2189,6 +2360,15 @@ function init() {
     $("quickConfirm").hidden = true;
     $("quickDone").hidden = false;
     $("quickDoneSummary").innerHTML = quickSummaryHtml(record);
+    var banner = $("quickRecordBanner");
+    if (broken.length) {
+      banner.textContent = "🔥 Neuer Rekord: " + recordLabelsText(broken) + "!";
+      banner.hidden = false;
+      spawnConfetti();
+    } else {
+      banner.hidden = true;
+      $("quickConfetti").innerHTML = "";
+    }
     showQuickStep(5);
   }
   function applyQuickTemplate(tpl) {
@@ -2218,6 +2398,10 @@ function init() {
   $("quickNextBtn").addEventListener("click", function () {
     if (quickSavedId) { closeQuickFlow(); return; }
     if (quickStep === 5) { saveQuickShift(); return; }
+    if (quickStep === 0 && !quickTemplateExplicit) {
+      var suggested = suggestTemplate();
+      if (suggested) { applyQuickTemplate(suggested); return; }
+    }
     if (!validateQuickStep(quickStep)) return;
     showQuickStep(quickStep + 1);
   });
@@ -2241,7 +2425,7 @@ function init() {
     renderQuickBreakChips();
   });
   $("quickTemplates").addEventListener("click", function (event) {
-    if (event.target.closest("[data-quick-free]")) { renderQuickTemplates(); showQuickStep(1); return; }
+    if (event.target.closest("[data-quick-free]")) { quickTemplateExplicit = true; renderQuickTemplates(); showQuickStep(1); return; }
     var chip = event.target.closest("[data-tpl]");
     if (!chip) return;
     var tpl = shiftTemplates.filter(function (t) { return t.id === chip.getAttribute("data-tpl"); })[0];
