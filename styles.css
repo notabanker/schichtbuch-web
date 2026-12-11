@@ -1179,3 +1179,23 @@ main {
   .record-banner { animation: none; }
   .confetti span { animation: none; }
 }
+
+/* Monatsziel */
+.goal-card { padding: 16px; margin-top: 12px; }
+.goal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.goal-title { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+.goal-big { font-size: 26px; font-weight: 750; letter-spacing: -0.01em; margin-top: 8px; font-variant-numeric: tabular-nums; }
+.goal-of { font-size: 14px; font-weight: 600; color: var(--secondary-label); }
+.goal-bar { height: 12px; border-radius: 999px; background: var(--track); overflow: hidden; margin-top: 10px; }
+.goal-bar-fill { display: block; height: 100%; border-radius: inherit; transition-property: width; transition-duration: 600ms; transition-timing-function: ease-out; }
+.goal-bar-fill--tip { background: linear-gradient(90deg, #8A4B24, var(--gold-fill)); }
+.goal-bar-fill--total { background: linear-gradient(90deg, var(--brand-hi), var(--brand)); }
+.goal-row { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--secondary-label); margin-top: 8px; font-variant-numeric: tabular-nums; }
+.goal-hint { font-size: 14px; color: var(--secondary-label); margin-top: 8px; text-wrap: pretty; }
+.goal-edit-link { margin-top: 10px; font-size: 13px; font-weight: 700; color: var(--accent); min-height: 36px; }
+.goal-edit-label { font-size: 13px; font-weight: 600; color: var(--secondary-label); margin-top: 12px; }
+.goal-kinds { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.goal-amount-label { display: block; font-size: 13px; font-weight: 600; color: var(--secondary-label); margin-top: 14px; }
+.goal-amount { margin-top: 8px; }
+.goal-edit-btns { display: flex; gap: 10px; margin-top: 14px; }
+.goal-edit-btns .button { flex: 1; }

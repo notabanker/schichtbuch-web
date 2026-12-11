@@ -165,7 +165,8 @@ function breakdownMonth(shifts, year, monthIndex) {
     baseCents: 0, tipCashCents: 0, tipCardCents: 0, tipCents: 0, totalCents: 0,
     effectiveHourlyCents: null, tipQuotaPercent: null,
     avgTipPerShiftCents: null, avgTotalPerShiftCents: null,
-    tipKnownCount: 0, tipUnknownCount: 0, knownTotalCents: 0, knownBaseCents: 0
+    tipKnownCount: 0, tipUnknownCount: 0, knownTotalCents: 0, knownBaseCents: 0,
+    salesCents: 0, salesTipCents: 0, salesTipPercent: null, shiftsWithSales: 0
   };
   var workDays = {};
   selected.forEach(function (shift) {
@@ -181,10 +182,16 @@ function breakdownMonth(shifts, year, monthIndex) {
     result.totalCents += calc.totalCents;
     if (shift.tipUnknown) result.tipUnknownCount += 1;
     else { result.tipKnownCount += 1; result.knownTotalCents += calc.totalCents; result.knownBaseCents += calc.baseCents; }
+    if (!shift.tipUnknown && shift.sales !== null && shift.sales !== undefined && shift.sales !== "") {
+      result.salesCents += centsOf(shift.sales);
+      result.salesTipCents += calc.tipCents;
+      result.shiftsWithSales += 1;
+    }
   });
   result.workDays = Object.keys(workDays).length;
   if (result.netMinutes > 0) result.effectiveHourlyCents = Math.round(result.totalCents * 60 / result.netMinutes);
   if (result.knownTotalCents > 0) result.tipQuotaPercent = result.tipCents * 100 / result.knownTotalCents;
+  if (result.salesCents > 0) result.salesTipPercent = result.salesTipCents * 100 / result.salesCents;
   if (result.count > 0) {
     result.avgTotalPerShiftCents = Math.round(result.totalCents / result.count);
   }
@@ -336,7 +343,8 @@ function yearReview(shifts, expenses, year) {
     knownTotalCents: 0, knownBaseCents: 0, tipKnownCount: 0, tipUnknownCount: 0,
     tipQuotaPercent: null, netMinutes: 0, workDays: 0, avgTotalPerShiftCents: null,
     bestMonth: null, bestDay: null, longestShift: null, topVenue: null, topWeekday: null,
-    expensesTotalCents: 0, expensesByCategory: {}, topExpenseCategory: null
+    expensesTotalCents: 0, expensesByCategory: {}, topExpenseCategory: null,
+    salesCents: 0, salesTipCents: 0, salesTipPercent: null, shiftsWithSales: 0
   };
   var daySet = {}, dayTotals = {}, venueMap = {}, weekdayMap = {};
   selected.forEach(function (shift) {
@@ -350,6 +358,11 @@ function yearReview(shifts, expenses, year) {
     result.netMinutes += calc.netMinutes;
     if (shift.tipUnknown) result.tipUnknownCount += 1;
     else { result.tipKnownCount += 1; result.knownTotalCents += calc.totalCents; result.knownBaseCents += calc.baseCents; }
+    if (!shift.tipUnknown && shift.sales !== null && shift.sales !== undefined && shift.sales !== "") {
+      result.salesCents += centsOf(shift.sales);
+      result.salesTipCents += calc.tipCents;
+      result.shiftsWithSales += 1;
+    }
     daySet[dateKey] = true;
     dayTotals[dateKey] = (dayTotals[dateKey] || 0) + calc.totalCents;
     var location = shift.location && shift.location.trim() ? shift.location.trim() : "Ohne Ort";
@@ -364,6 +377,7 @@ function yearReview(shifts, expenses, year) {
   });
   result.workDays = Object.keys(daySet).length;
   if (result.knownTotalCents > 0) result.tipQuotaPercent = result.tipCents * 100 / result.knownTotalCents;
+  if (result.salesCents > 0) result.salesTipPercent = result.salesTipCents * 100 / result.salesCents;
   if (result.shiftCount > 0) result.avgTotalPerShiftCents = Math.round(result.totalCents / result.shiftCount);
   for (var monthIndex = 0; monthIndex < 12; monthIndex++) {
     var bm = breakdownMonth(shifts, year, monthIndex);
@@ -474,6 +488,19 @@ function brokenTipRecords(candidate, existingShifts) {
   if (before.bestHourly && after.bestHourly && after.bestHourly.id === candidate.id &&
       after.bestHourly.centsPerHour > before.bestHourly.centsPerHour) broken.push("hourly");
   return broken;
+}
+
+function goalProgress(breakdown, goalCents, kind) {
+  if (!goalCents || goalCents <= 0) return null;
+  var current = kind === "total" ? breakdown.totalCents : breakdown.tipCents;
+  var percent = current * 100 / goalCents;
+  return {
+    kind: kind === "total" ? "total" : "tip",
+    goalCents: goalCents, currentCents: current,
+    percent: Math.round(percent * 10) / 10,
+    remainingCents: Math.max(0, goalCents - current),
+    reached: current >= goalCents
+  };
 }
 
 function mondayStart(date) {
@@ -687,6 +714,10 @@ function validateRecord(shift) {
     if (parsed.invalid) return "Bitte einen gültigen Betrag eingeben.";
     if (parsed.cents !== null && parsed.cents < 0) return "Betrag darf nicht negativ sein.";
   }
+  if (shift.sales !== null && shift.sales !== undefined && shift.sales !== "") {
+    var salesParsed = parseMoneyStrict(shift.sales);
+    if (salesParsed.invalid || (salesParsed.cents !== null && salesParsed.cents < 0)) return "Bitte einen gültigen Umsatz eingeben.";
+  }
   if (shift.tipUnknown !== undefined && typeof shift.tipUnknown !== "boolean") return "Trinkgeld unbekannt ist ungültig.";
   return null;
 }
@@ -698,7 +729,7 @@ function csvEscape(field) {
   return s;
 }
 function csvExport(shifts) {
-  var header = "Datum;Beginn;Ende;Ende am Folgetag;Pause (Min.);Stunden netto;Stundenlohn;Grundlohn;Trinkgeld bar;Trinkgeld Karte;Trinkgeld gesamt;Gesamtverdienst;Eff. Stundenlohn;Ort;Notiz";
+  var header = "Datum;Beginn;Ende;Ende am Folgetag;Pause (Min.);Stunden netto;Stundenlohn;Grundlohn;Trinkgeld bar;Trinkgeld Karte;Trinkgeld gesamt;Gesamtverdienst;Eff. Stundenlohn;Ort;Notiz;Umsatz;TG-Quote auf Umsatz (%)";
   var sorted = shifts.slice().sort(function (a, b) { return new Date(a.start) - new Date(b.start); });
   var lines = [header];
   sorted.forEach(function (shift) {
@@ -720,7 +751,10 @@ function csvExport(shifts) {
       comma2String(calc.totalCents),
       calc.effectiveHourlyCents === null ? "" : comma2String(calc.effectiveHourlyCents),
       shift.location || "",
-      shift.note || ""
+      shift.note || "",
+      shift.sales ? comma2String(centsOf(shift.sales)) : "",
+      (!shift.tipUnknown && shift.sales && centsOf(shift.sales) > 0)
+        ? (Math.round(calc.tipCents * 1000 / centsOf(shift.sales)) / 10).toFixed(1).replace(".", ",") : ""
     ];
     lines.push(fields.map(csvEscape).join(";"));
   });
@@ -821,7 +855,7 @@ var ACTIVE_SHIFT_KEY = "schichtbuch.activeShift.v1";
 var SETTINGS_KEY = "schichtbuch.settings.v1";
 var HIDE_AMOUNTS_KEY = "schichtbuch.hideAmounts.v1";
 var VIEW_TITLES = { uebersicht: "Übersicht", schichten: "Schichten", ausgaben: "Ausgaben", analyse: "Analyse", einstellungen: "Einstellungen", rueckblick: "Dein Jahr" };
-var REMOTE_SETTINGS_DEFAULTS = { defaultHourlyWage: null, defaultBreakMinutes: 0, defaultLocation: null, lastStart: "18:00", lastEnd: "02:00", displayName: null, onboardedAt: null };
+var REMOTE_SETTINGS_DEFAULTS = { defaultHourlyWage: null, defaultBreakMinutes: 0, defaultLocation: null, lastStart: "18:00", lastEnd: "02:00", displayName: null, onboardedAt: null, tipGoalCents: null, goalKind: "tip" };
 var remoteMode = false;
 var remoteShiftsSnapshot = [];
 var remoteExpensesSnapshot = [];
@@ -1026,7 +1060,9 @@ function loadSettings() {
       lastStart: data.lastStart || "18:00",
       lastEnd: data.lastEnd || "02:00",
       displayName: data.displayName || null,
-      onboardedAt: data.onboardedAt || null
+      onboardedAt: data.onboardedAt || null,
+      tipGoalCents: typeof data.tipGoalCents === "number" ? data.tipGoalCents : null,
+      goalKind: data.goalKind === "total" ? "total" : "tip"
     };
   } catch (e) { return defaults; }
 }
@@ -1054,7 +1090,7 @@ if (typeof module !== "undefined" && module.exports) {
     grossMinutesBetween: grossMinutesBetween, csvExport: csvExport, makeBackup: makeBackup,
     parseBackup: parseBackup, mergeImport: mergeImport, validateRecord: validateRecord,
     localDateTime: localDateTime, lastSixMonths: lastSixMonths,
-    breakdownMonth: breakdownMonth, compareValues: compareValues, monthlySeries: monthlySeries, forecastNextMonth: forecastNextMonth, yearReview: yearReview, shouldShowOnboarding: shouldShowOnboarding, tipRecords: tipRecords, brokenTipRecords: brokenTipRecords,
+    breakdownMonth: breakdownMonth, compareValues: compareValues, monthlySeries: monthlySeries, forecastNextMonth: forecastNextMonth, yearReview: yearReview, shouldShowOnboarding: shouldShowOnboarding, tipRecords: tipRecords, brokenTipRecords: brokenTipRecords, goalProgress: goalProgress,
     weeksInMonth: weeksInMonth, weekdayBreakdown: weekdayBreakdown, locationBreakdown: locationBreakdown,
     dailyTotals: dailyTotals, highlights: highlights, csvExportMonth: csvExportMonth,
     shiftsInMonth: shiftsInMonth, monthFromKey: monthFromKey,
@@ -1127,7 +1163,8 @@ function init() {
     var end = new Date(shift.end);
     var timeText = fmtTimeDE(start) + "–" + fmtTimeDE(end) + (calc.isNextDay ? " +1" : "");
     var sub = timeText + " · " + fmtHours(calc.netMinutes) +
-      (shift.location ? " · " + shift.location : "");
+      (shift.location ? " · " + shift.location : "") +
+      (shift.sales ? " · Umsatz " + fmtEUR(centsOf(shift.sales)) : "");
     var linkedCents = linkedExpenseCents(shift.id);
     var label = "Schicht " + fmtDateDE(start) + ", " + timeText + ", " + fmtHours(calc.netMinutes) +
       ", Gesamtverdienst " + fmtEUR(calc.totalCents) +
@@ -1347,6 +1384,9 @@ function init() {
         delta(month.avgTotalPerShiftCents, previous.avgTotalPerShiftCents, fmtEUR))
     ].join("") + (month.tipUnknownCount > 0 ?
       insightRow("Davon TG unbekannt", String(month.tipUnknownCount), '') : "");
+    if (month.salesTipPercent !== null && month.salesTipPercent !== undefined) {
+      html += insightRow("TG-Quote auf Umsatz (Ziel ~10 %)", fmtPercent1(month.salesTipPercent), "");
+    }
     if (month.count === 0) html = '<p class="inline-hint">Keine Schichten in diesem Monat.</p>' + html;
     document.getElementById("analyticsBreakdown").innerHTML = html;
   }
@@ -1452,6 +1492,10 @@ function init() {
     if (r.topWeekday) rows += insightRow("Stärkster Wochentag", weekdayLabels[r.topWeekday.weekday], fmtEUR(r.topWeekday.totalCents));
     if (r.topVenue) rows += insightRow("Top-Arbeitsort (" + r.topVenue.count + "×)", r.topVenue.location, fmtEUR(r.topVenue.totalCents));
     if (r.topExpenseCategory) rows += insightRow("Meiste Ausgabe-Kategorie", expenseCategoryLabel(r.topExpenseCategory.key, expenseCategories), fmtEUR(r.topExpenseCategory.cents));
+    if (r.salesCents > 0) rows += insightRow("Umsatz gesamt", fmtEUR(r.salesCents), "");
+    if (r.salesTipPercent !== null && r.salesTipPercent !== undefined) {
+      rows += insightRow("TG-Quote auf Umsatz (Ziel ~10 %)", fmtPercent1(r.salesTipPercent), "");
+    }
     if (r.tipUnknownCount > 0) rows += insightRow("Davon TG unbekannt", String(r.tipUnknownCount), "");
     content.innerHTML =
       '<div class="card wrapped-hero"><p class="wrapped-year">' + wrappedYear + "</p>" +
@@ -1520,6 +1564,84 @@ function init() {
         "</strong> · " + escapeHtml(fmtEUR(r.bestMonth.tipCents)) + " TG</p>" : "");
   }
 
+  var goalEditing = false;
+  var goalEditKind = "tip";
+  var lastGoalMonth = null;
+  function renderGoalCard(monthDate) {
+    lastGoalMonth = monthDate;
+    var month = breakdownMonth(shifts, monthDate.getFullYear(), monthDate.getMonth());
+    var card = $("goalCard");
+    if (!card) return;
+    var goalCents = settings.tipGoalCents || 0;
+    var kind = settings.goalKind === "total" ? "total" : "tip";
+    if (goalEditing) {
+      card.hidden = false;
+      card.innerHTML = '<div class="goal-head"><h3 class="goal-title">Monatsziel</h3></div>' +
+        '<p class="goal-edit-label">Zählt:</p><div class="goal-kinds">' +
+        '<button type="button" class="chip' + (goalEditKind === "tip" ? " is-selected" : "") + '" data-goal-kind="tip" aria-pressed="' + (goalEditKind === "tip") + '">Trinkgeld</button>' +
+        '<button type="button" class="chip' + (goalEditKind === "total" ? " is-selected" : "") + '" data-goal-kind="total" aria-pressed="' + (goalEditKind === "total") + '">Gesamtverdienst</button></div>' +
+        '<label class="goal-amount-label" for="goalAmount">Betrag pro Monat</label>' +
+        '<input class="quick-input goal-amount" id="goalAmount" type="text" inputmode="decimal" placeholder="z. B. 800,00" autocomplete="off">' +
+        '<p class="form-error" id="goalError" role="alert" hidden></p>' +
+        '<div class="goal-edit-btns"><button type="button" class="button button--prominent" id="goalSaveBtn">Speichern</button>' +
+        '<button type="button" class="button button--ghost" id="goalCancelBtn">Abbrechen</button></div>';
+      $("goalAmount").value = goalCents ? comma2String(goalCents) : "";
+      return;
+    }
+    if (!goalCents) {
+      card.hidden = false;
+      card.innerHTML = '<div class="goal-head"><h3 class="goal-title">Monatsziel</h3></div>' +
+        '<p class="goal-hint">Setze dir ein Trinkgeld- oder Verdienstziel für den Monat und sieh den Fortschritt.</p>' +
+        '<button type="button" class="button button--prominent button--block" id="goalEditBtn">Ziel setzen</button>';
+      return;
+    }
+    var progress = goalProgress(month, goalCents, kind);
+    card.hidden = false;
+    card.innerHTML =
+      '<div class="goal-head"><h3 class="goal-title">Monatsziel ' + escapeHtml(monthLabel(monthKeyOf(lastGoalMonth))) + "</h3>" +
+      '<span class="forecast-badge">' + (kind === "total" ? "Gesamtverdienst" : "Trinkgeld") + "</span></div>" +
+      '<p class="goal-big">' + escapeHtml(fmtEUR(progress.currentCents)) +
+      ' <span class="goal-of">von ' + escapeHtml(fmtEUR(progress.goalCents)) + "</span></p>" +
+      '<div class="goal-bar"><span class="goal-bar-fill goal-bar-fill--' + kind +
+      '" style="width:' + Math.min(100, progress.percent).toFixed(1) + '%"></span></div>' +
+      '<p class="goal-row"><span>' + escapeHtml(fmtPercent1(progress.percent)) + " erreicht</span><span>" +
+      (progress.reached ? "🎉 Ziel erreicht!" : "noch " + escapeHtml(fmtEUR(progress.remainingCents))) + "</span></p>" +
+      '<button type="button" class="goal-edit-link" id="goalEditBtn">Ziel ändern</button>';
+  }
+  $("goalCard").addEventListener("click", function (event) {
+    var kindBtn = event.target.closest("[data-goal-kind]");
+    if (kindBtn) {
+      goalEditKind = kindBtn.getAttribute("data-goal-kind");
+      renderGoalCard(lastGoalMonth);
+      return;
+    }
+    if (event.target.closest("#goalEditBtn")) {
+      goalEditKind = settings.goalKind === "total" ? "total" : "tip";
+      goalEditing = true;
+      renderGoalCard(lastGoalMonth);
+      return;
+    }
+    if (event.target.closest("#goalCancelBtn")) {
+      goalEditing = false;
+      renderGoalCard(lastGoalMonth);
+      return;
+    }
+    if (event.target.closest("#goalSaveBtn")) {
+      var parsed = parseMoneyStrict($("goalAmount").value);
+      if (parsed.invalid || parsed.cents === null || parsed.cents <= 0) {
+        var err = $("goalError");
+        err.textContent = "Bitte einen Betrag über 0 € eingeben.";
+        err.hidden = false;
+        return;
+      }
+      settings.tipGoalCents = parsed.cents;
+      settings.goalKind = goalEditKind;
+      goalEditing = false;
+      saveSettings(settings);
+      render();
+    }
+  });
+
   function renderForecastCard(forecast) {
     var card = $("forecastCard");
     if (!card) return;
@@ -1567,6 +1689,7 @@ function init() {
       kpiTile("Schichten", String(month.count), month.count, previous.count, function (v) { return String(Math.round(v)); })
     ].join("");
     renderTipCard();
+    renderGoalCard(monthDate);
     document.getElementById("dashboardEmpty").hidden = anyData;
     document.getElementById("dashboardMonthSection").hidden = !anyData;
     var forecast = forecastNextMonth(shifts, expenses, year, monthIndex, new Date());
@@ -1584,6 +1707,9 @@ function init() {
         month.tipQuotaPercent === null ? '' : comparisonHtml(month.tipQuotaPercent, previous.tipQuotaPercent, fmtPercent1)),
       insightRow("Arbeitstage", String(month.workDays), '')
     ];
+    if (month.salesTipPercent !== null && month.salesTipPercent !== undefined) {
+      insights.push(insightRow("TG-Quote auf Umsatz (Ziel ~10 %)", fmtPercent1(month.salesTipPercent), ""));
+    }
     if (month.tipUnknownCount > 0) insights.push(insightRow("Davon TG unbekannt", String(month.tipUnknownCount), ''));
     if (shiftsAnywhere && month.count === 0) insights.unshift('<p class="inline-hint">In diesem Monat noch keine Schichten.</p>');
     document.getElementById("monthInsights").innerHTML = insights.join("");
@@ -1735,8 +1861,10 @@ function init() {
     var separateTips = !tipUnknown && $("fTipSeparate").checked;
     var tipCash = tipUnknown ? { cents: 0, invalid: false } : parseMoneyStrict($("fTipCash").value);
     var tipCard = separateTips ? parseMoneyStrict($("fTipCard").value) : { cents: 0, invalid: false };
+    var sales = parseMoneyStrict($("fSales").value);
     var wage = parseMoneyStrict($("fWage").value);
-    if (isNaN(breakVal) || breakVal < 0 || tipCash.invalid || tipCard.invalid || wage.invalid ||
+    if (isNaN(breakVal) || breakVal < 0 || tipCash.invalid || tipCard.invalid || wage.invalid || sales.invalid ||
+        (sales.cents !== null && sales.cents < 0) ||
         (tipCash.cents !== null && tipCash.cents < 0) || (tipCard.cents !== null && tipCard.cents < 0) ||
         (wage.cents !== null && wage.cents < 0)) {
       $("previewLine").textContent = "–"; return;
@@ -1752,6 +1880,10 @@ function init() {
     var previewText = fmtHours(calc.netMinutes) + " · Grundlohn " +
       fmtEUR(calc.baseCents) + (tipUnknown ? " · Trinkgeld unbekannt" : " · Trinkgeld " + fmtEUR(calc.tipCents)) +
       " · Gesamt " + fmtEUR(calc.totalCents);
+    if (sales.cents !== null && sales.cents > 0) {
+      previewText += " · Umsatz " + fmtEUR(sales.cents) +
+        (tipUnknown ? "" : " · TG-Quote " + fmtPercent1(calc.tipCents * 100 / sales.cents));
+    }
     var linkedCents = editingId ? linkedExpenseCents(editingId) : 0;
     if (linkedCents > 0) {
       previewText += " · Ausgaben −" + fmtEUR(linkedCents) + " · Nach Ausgaben " + fmtEUR(calc.totalCents - linkedCents);
@@ -1793,6 +1925,7 @@ function init() {
       $("fTipCash").value = (tipCashCents === 0 && !separateTips ? tipCashCents + tipCardCents : tipCashCents) === 0
         ? "" : comma2String(separateTips ? tipCashCents : tipCashCents + tipCardCents);
       $("fTipCard").value = separateTips ? comma2String(tipCardCents) : "";
+      $("fSales").value = shift.sales ? comma2String(centsOf(shift.sales)) : "";
       $("fTipCashLabel").textContent = separateTips ? "Bar" : "Trinkgeld";
       $("fTipCardWrap").hidden = !separateTips;
       $("fWage").value = (shift.hourlyWage === null || shift.hourlyWage === undefined)
@@ -1808,6 +1941,7 @@ function init() {
       $("fTipUnknown").checked = false;
       $("fTipCash").value = "";
       $("fTipCard").value = "";
+      $("fSales").value = "";
       $("fTipCashLabel").textContent = "Trinkgeld";
       $("fTipCardWrap").hidden = true;
       $("fWage").value = "";
@@ -1857,6 +1991,8 @@ function init() {
     var separateTips = !tipUnknown && $("fTipSeparate").checked;
     var tipCash = tipUnknown ? { cents: 0, invalid: false } : parseMoneyStrict($("fTipCash").value);
     var tipCard = separateTips ? parseMoneyStrict($("fTipCard").value) : { cents: 0, invalid: false };
+    var sales = parseMoneyStrict($("fSales").value);
+    if (sales.invalid || (sales.cents !== null && sales.cents < 0)) { setError("amountError", "Bitte einen gültigen Umsatz eingeben."); return; }
     if (tipCash.invalid || tipCard.invalid) { setError("amountError", "Bitte einen gültigen Betrag eingeben."); return; }
     if ((tipCash.cents !== null && tipCash.cents < 0) || (tipCard.cents !== null && tipCard.cents < 0)) {
       setError("amountError", "Betrag darf nicht negativ sein."); return;
@@ -1886,6 +2022,7 @@ function init() {
       tipCash: moneyString(tipCash.cents || 0),
       tipCard: moneyString(tipCard.cents || 0),
       tipUnknown: tipUnknown,
+      sales: sales.cents === null ? null : moneyString(sales.cents),
       location: $("fLocation").value.trim() || null,
       note: $("fNote").value.trim() || null,
       createdAt: existing ? existing.createdAt : nowIso,
@@ -2253,6 +2390,7 @@ function init() {
     $("qEnd").value = settings.lastEnd || "02:00";
     $("qLocation").value = settings.defaultLocation || "";
     $("qWage").value = settings.defaultHourlyWage ? comma2String(centsOf(settings.defaultHourlyWage)) : "";
+    $("qSales").value = "";
     $("qTip").value = "";
     $("qTipCard").value = "";
     $("qTipSeparate").checked = false;
@@ -2293,6 +2431,8 @@ function init() {
       : localDateTime(startDateStr, endStr, endStr < startStr ? 1 : 0);
     var wage = parseMoneyStrict($("qWage").value);
     if (wage.invalid || (wage.cents !== null && wage.cents < 0)) return null;
+    var sales = parseMoneyStrict($("qSales").value);
+    if (sales.invalid || (sales.cents !== null && sales.cents < 0)) return null;
     var tipUnknown = $("qTipUnknown").checked;
     var tipCash = tipUnknown ? { cents: 0, invalid: false } : parseMoneyStrict($("qTip").value);
     var tipCard = (!tipUnknown && $("qTipSeparate").checked) ? parseMoneyStrict($("qTipCard").value) : { cents: 0, invalid: false };
@@ -2306,6 +2446,7 @@ function init() {
       hourlyWage: hasWage ? moneyString(wageCents) : null,
       tipCash: moneyString(tipCash.cents || 0), tipCard: moneyString(tipCard.cents || 0),
       tipUnknown: tipUnknown,
+      sales: sales.cents === null ? null : moneyString(sales.cents),
       location: $("qLocation").value.trim() || null, note: null,
       createdAt: nowIso, updatedAt: nowIso
     };
@@ -2317,6 +2458,8 @@ function init() {
       insightRow("Laden", record.location || "—", "") +
       insightRow("Grundlohn", fmtEUR(calc.baseCents), "") +
       insightRow("Trinkgeld", record.tipUnknown ? "unbekannt" : fmtEUR(calc.tipCents), "") +
+      (record.sales ? insightRow("Umsatz", fmtEUR(centsOf(record.sales)), "") +
+        (record.tipUnknown ? "" : insightRow("TG-Quote auf Umsatz", fmtPercent1(calc.tipCents * 100 / centsOf(record.sales)), "")) : "") +
       insightRow("Gesamt", fmtEUR(calc.totalCents), "");
   }
   function renderQuickSummary() {
@@ -2334,6 +2477,8 @@ function init() {
     if (step === 4) {
       var wage = parseMoneyStrict($("qWage").value);
       if (wage.invalid || (wage.cents !== null && wage.cents < 0)) { setQuickError("Bitte einen gültigen Stundenlohn eingeben."); return false; }
+      var sales = parseMoneyStrict($("qSales").value);
+      if (sales.invalid || (sales.cents !== null && sales.cents < 0)) { setQuickError("Bitte einen gültigen Umsatz eingeben."); return false; }
       if (!$("qTipUnknown").checked) {
         var tip = parseMoneyStrict($("qTip").value);
         var tipCard = $("qTipSeparate").checked ? parseMoneyStrict($("qTipCard").value) : { cents: 0, invalid: false };
@@ -3199,7 +3344,7 @@ function init() {
     expenseCategories.forEach(persistCategoryRecord);
     removedCats.forEach(function (c) { persistCategoryDelete(c.id); });
     resetCategoryForm();
-    settings = { defaultHourlyWage: null, defaultBreakMinutes: 0, defaultLocation: null, lastStart: "18:00", lastEnd: "02:00", displayName: null, onboardedAt: new Date().toISOString() };
+    settings = { defaultHourlyWage: null, defaultBreakMinutes: 0, defaultLocation: null, lastStart: "18:00", lastEnd: "02:00", displayName: null, onboardedAt: new Date().toISOString(), tipGoalCents: null, goalKind: "tip" };
     saveShifts(shifts);
     saveExpenses(expenses);
     saveSettings(settings);

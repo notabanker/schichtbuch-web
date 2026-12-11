@@ -40,7 +40,7 @@ const t16b = shift({id:'b', start:m.localDateTime('2026-03-11','10:00',0).toISOS
 eq('T16 Gesamt Cent', m.aggregateMonth([t16a,t16b],2026,2).totalCents,12000);
 const csv = m.csvExport([t2]);
 eq('CSV BOM', csv.charCodeAt(0), 0xFEFF);
-ok('T22 CSV-Zeile', csv.includes('15.03.2026;20:00;03:00;ja;30;6,50;12,00;78,00;40,00;10,00;50,00;128,00;19,69;Bar;'));
+ok('T22 CSV-Zeile', csv.includes('15.03.2026;20:00;03:00;ja;30;6,50;12,00;78,00;40,00;10,00;50,00;128,00;19,69;Bar;;;'));
 const backupSettings = {defaultHourlyWage:'12.00',defaultBreakMinutes:30,defaultLocation:'Bar',lastStart:'20:00',lastEnd:'03:00'};
 const round = m.parseBackup(JSON.stringify(m.makeBackup([t2], backupSettings)));
 eq('Backup Round-Trip IDs', round.shifts.map(s=>s.id), ['t2']);
@@ -88,7 +88,7 @@ const monthCsv = m.csvExportMonth([t2,january],2026,2);
 ok('A9 nur Monat', !monthCsv.includes('02.01.2027') && monthCsv.includes('15.03.2026'));
 eq('A9 Format bleibt', monthCsv.charCodeAt(0),0xFEFF);
 /* Null-Monate und aktueller Monat */
-eq('Monatssumme leer',m.breakdownMonth([],2026,2), {count:0,workDays:0,netMinutes:0,baseCents:0,tipCashCents:0,tipCardCents:0,tipCents:0,totalCents:0,effectiveHourlyCents:null,tipQuotaPercent:null,avgTipPerShiftCents:null,avgTotalPerShiftCents:null,tipKnownCount:0,tipUnknownCount:0,knownTotalCents:0,knownBaseCents:0});
+eq('Monatssumme leer',m.breakdownMonth([],2026,2), {count:0,workDays:0,netMinutes:0,baseCents:0,tipCashCents:0,tipCardCents:0,tipCents:0,totalCents:0,effectiveHourlyCents:null,tipQuotaPercent:null,avgTipPerShiftCents:null,avgTotalPerShiftCents:null,tipKnownCount:0,tipUnknownCount:0,knownTotalCents:0,knownBaseCents:0,salesCents:0,salesTipCents:0,salesTipPercent:null,shiftsWithSales:0});
 /* Schicht am Monatsübergang zählt nach start */
 const overnightValid = shift({start:m.localDateTime('2026-03-31','22:00',0).toISOString(),end:m.localDateTime('2026-04-01','04:00',0).toISOString()});
 eq('Monatsübergang nach Start',m.breakdownMonth([overnightValid],2026,2).count,1);
@@ -263,6 +263,25 @@ eq('R3 Rekord gebrochen (alle drei)', m.brokenTipRecords(rCandidate, trShifts), 
 eq('R3 unbekannt bricht nie', m.brokenTipRecords(Object.assign({}, rCandidate, { tipUnknown: true }), trShifts), []);
 eq('R3 schwache Schicht bricht nichts', m.brokenTipRecords(tipShift('r5', '2026-03-13', 5), trShifts), []);
 eq('R4 Serie gerissen (2 Tage später)', m.tipRecords(trShifts, new Date(2026, 2, 15, 12, 0)).currentStreakDays, 0);
+
+
+/* Monatsziel-Fortschritt (G1–G3) */
+eq('G1 TG-Fortschritt 50%', m.goalProgress({ tipCents: 5000, totalCents: 9000 }, 10000, "tip").percent, 50);
+eq('G1 Restbetrag', m.goalProgress({ tipCents: 5000, totalCents: 9000 }, 10000, "tip").remainingCents, 5000);
+eq('G1 Gesamt-Art', m.goalProgress({ tipCents: 5000, totalCents: 9000 }, 10000, "total").currentCents, 9000);
+eq('G2 erreicht', m.goalProgress({ tipCents: 10000, totalCents: 10000 }, 10000, "tip").reached, true);
+eq('G2 kein Ziel -> null', m.goalProgress({ tipCents: 5, totalCents: 5 }, 0, "tip"), null);
+
+
+/* Umsatz / TG-Quote auf Umsatz (S1–S3) */
+const sKnown = Object.assign(tipShift('s1', '2026-03-10', 50), { sales: '500.00' });
+const sUnknown = Object.assign(tipShift('s2', '2026-03-11', 10), { sales: '1000.00', tipUnknown: true });
+const sMonth = m.breakdownMonth([sKnown, sUnknown], 2026, 2);
+eq('S1 Umsatz nur bekannte TG-Schichten', sMonth.salesCents, 50000);
+eq('S1 Schichten mit Umsatz', sMonth.shiftsWithSales, 1);
+ok('S1 TG-Quote auf Umsatz 10%', Math.abs(sMonth.salesTipPercent - 10) < 0.001, String(sMonth.salesTipPercent));
+eq('S2 Umsatz negativ ungültig', m.validateRecord(shift({ sales: '-5,00' })), 'Bitte einen gültigen Umsatz eingeben.');
+ok('S3 CSV hat Umsatz-Spalten', m.csvExport([Object.assign({}, t2, { sales: '450.00' })]).includes('Umsatz;TG-Quote auf Umsatz (%)') && m.csvExport([Object.assign({}, t2, { sales: '450.00' })]).includes('450,00;11,1'));
 
 console.log('---');
 console.log(`${checks-failures}/${checks} bestanden`);

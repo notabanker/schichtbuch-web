@@ -49,6 +49,12 @@ Anpassung erforderlich.
 
 **Übersicht** – Monat blättern; Gesamtverdienst, Trinkgeld, Stunden,
 Schichten, Ausgaben, Cash in Tasch' mit Vormonats-Vergleichen;
+**Monatsziel** – TG- oder Gesamtziel pro Monat (`tipGoalCents`/`goalKind` in
+den Settings) mit Fortschrittsbalken, Restbetrag und Erreicht-Zustand,
+direkt in der Karte setzbar. **Umsatz pro Schicht** (optional) schaltet die
+TG-Quote auf Umsatz frei (Richtwert 10 %) in Insights, Analyse, Wrapped
+und CSV (letzte zwei Spalten).
+
 **Prognose nächster Monat** (Verdienst + Cash in Tasch', Trend + Monatsbasis über bis
 zu 24 abgeschlossene Monate, Spanne ±RMSE, Ausgaben-Ø 3 Monate,
 bereits eingetragene Schichten zählen fest) als Karte + goldene
@@ -136,7 +142,7 @@ Safari-Browser-Freigabe.
 | Datei | Zweck |
 |---|---|
 | `index.html`, `styles.css`, `app.js` | App + Analytics |
-| `sw.js` | Network-first + Offline-Cache, API niemals cachen, Cache `tipsyledger-web-v16-cashintasch` |
+| `sw.js` | Network-first + Offline-Cache, API niemals cachen, Cache `tipsyledger-web-v17-monatsziel` |
 | `manifest.webmanifest`, `icons/` | Installation + Icons |
 | `tests.js` | Node-Regressionstests |
 | `docs/V2-PLAN.md` | V2-Plan / Nicht-Ziele |

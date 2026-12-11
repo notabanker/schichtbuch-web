@@ -44,6 +44,7 @@
       <div class="card tip-card" id="tipCard" hidden></div>
 
       <div id="dashboardMonthSection" hidden>
+        <div class="card goal-card" id="goalCard" hidden></div>
         <div class="card forecast-card" id="forecastCard" hidden></div>
         <div class="card insights-card" id="monthInsights"></div>
 
@@ -334,7 +335,8 @@
       <div class="card sheet-card">
         <label class="form-row" for="fBreak"><span>Pause (Min.)</span><input id="fBreak" type="number" inputmode="numeric" min="0" step="5"></label>
         <div class="form-row" id="fTipCashWrap"><span id="fTipCashLabel">Trinkgeld</span><input id="fTipCash" type="text" inputmode="decimal" placeholder="0,00" autocomplete="off" aria-label="Trinkgeld in Euro"></div>
-        <div class="form-row form-row--last" id="fTipCardWrap" hidden><span>Karte</span><input id="fTipCard" type="text" inputmode="decimal" placeholder="0,00" autocomplete="off" aria-label="Trinkgeld Karte in Euro"></div>
+        <div class="form-row" id="fTipCardWrap" hidden><span>Karte</span><input id="fTipCard" type="text" inputmode="decimal" placeholder="0,00" autocomplete="off" aria-label="Trinkgeld Karte in Euro"></div>
+        <label class="form-row form-row--last" for="fSales"><span>Umsatz</span><input id="fSales" type="text" inputmode="decimal" placeholder="optional" autocomplete="off" aria-label="Umsatz in Euro"></label>
       </div>
       <label class="card sheet-card form-row form-row--last tip-split-toggle" id="fTipSeparateWrap" for="fTipSeparate">
         <span>Bar/Karte getrennt</span><input id="fTipSeparate" type="checkbox">
@@ -453,6 +455,7 @@
       <section class="quick-step" data-qstep="4" hidden>
         <h2 class="quick-title">Lohn &amp; Trinkgeld</h2>
         <label class="quick-field"><span>Stundenlohn</span><input class="quick-input" id="qWage" type="text" inputmode="decimal" placeholder="Standard" autocomplete="off"></label>
+        <label class="quick-field"><span>Umsatz (Verkaufssumme, optional)</span><input class="quick-input" id="qSales" type="text" inputmode="decimal" placeholder="z. B. 450,00" autocomplete="off"></label>
         <label class="quick-field" id="qTipWrap"><span>Trinkgeld</span><input class="quick-input" id="qTip" type="text" inputmode="decimal" placeholder="0,00" autocomplete="off"></label>
         <label class="quick-field" id="qTipCardWrap" hidden><span>Karte</span><input class="quick-input" id="qTipCard" type="text" inputmode="decimal" placeholder="0,00" autocomplete="off"></label>
         <label class="form-row tip-split-toggle quick-toggle" id="qTipSeparateWrap" for="qTipSeparate"><span>Bar/Karte getrennt</span><input id="qTipSeparate" type="checkbox"></label>
