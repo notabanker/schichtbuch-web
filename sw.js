@@ -1,7 +1,7 @@
 /* Schichtbuch Web – offline nach erstem Besuch.
    Network-first: online gilt immer der aktuelle Stand, offline der Cache.
    Bei Änderungen an index/styles/app die Versionsnummer erhöhen. */
-const CACHE = 'tipsyledger-web-v17-monatsziel';
+const CACHE = 'tipsyledger-web-v18-stempelknopf';
 const ASSETS = [
   './',
   './index.html',

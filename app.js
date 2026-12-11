@@ -2071,12 +2071,14 @@ function init() {
     var sec = Math.max(0, Math.floor(ms / 1000));
     return pad2(Math.floor(sec / 3600)) + ":" + pad2(Math.floor((sec % 3600) / 60)) + ":" + pad2(sec % 60);
   }
+  var clockPop = false;
   function startClockIn() {
     activeShift = { startedAt: new Date().toISOString(), venueId: null, templateId: null, location: null };
     saveActiveShiftLocal(activeShift);
     if (remoteMode) {
       remoteRequest("PUT", "api/active-shift", cloneValue(activeShift)).catch(function (error) { remoteReport(error); });
     }
+    clockPop = true;
     renderClockCard();
   }
   function clearActiveShift() {
@@ -2103,20 +2105,32 @@ function init() {
   function renderClockCard() {
     var card = $("clockCard");
     if (!card) return;
+    var popClass = clockPop ? " clock-pop" : "";
+    clockPop = false;
     if (!activeShift) {
-      card.innerHTML = '<button type="button" class="clock-main-btn" id="clockInBtn">Einstempeln</button>' +
-        '<p class="clock-hint">Tippen, wenn die Schicht startet – den Rest fragst du beim Ausstempeln ab.</p>';
+      card.innerHTML = '<div class="clock-center">' +
+        '<button type="button" class="clock-round is-idle' + popClass + '" id="clockToggleBtn" aria-label="Einstempeln">' +
+        '<svg class="clock-round-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>' +
+        '<span class="clock-round-label">Einstempeln</span></button>' +
+        '<p class="clock-hint">Tippen, wenn die Schicht startet – den Rest fragst du beim Ausstempeln ab.</p></div>';
       return;
     }
     var started = new Date(activeShift.startedAt);
-    card.innerHTML = '<div class="clock-running"><div class="clock-running-info">' +
-      '<p class="clock-timer" id="clockTimer">' + formatElapsed(Date.now() - started.getTime()) + "</p>" +
-      '<p class="clock-sub">seit ' + fmtTimeDE(started) + " Uhr · " + fmtDateDE(started) + "</p></div>" +
-      '<button type="button" class="button button--prominent clock-out-btn" id="clockOutBtn">Ausstempeln</button></div>';
+    card.innerHTML = '<div class="clock-center">' +
+      '<button type="button" class="clock-round is-running' + popClass + '" id="clockToggleBtn" aria-label="Ausstempeln">' +
+      '<span class="clock-timer" id="clockTimer">' + formatElapsed(Date.now() - started.getTime()) + "</span>" +
+      '<span class="clock-round-label">Ausstempeln</span></button>' +
+      '<p class="clock-sub">seit ' + fmtTimeDE(started) + " Uhr · " + fmtDateDE(started) + " – Tippen zum Ausstempeln</p></div>";
   }
   $("clockCard").addEventListener("click", function (event) {
-    if (event.target.closest("#clockInBtn")) startClockIn();
-    else if (event.target.closest("#clockOutBtn")) clockOutToWizard();
+    var btn = event.target.closest("#clockToggleBtn");
+    if (!btn) return;
+    btn.classList.add("is-pressed");
+    var wasRunning = !!activeShift;
+    setTimeout(function () {
+      if (wasRunning) clockOutToWizard();
+      else { clockPop = true; startClockIn(); }
+    }, 200);
   });
   setInterval(function () {
     var el = $("clockTimer");

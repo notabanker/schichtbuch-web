@@ -1071,29 +1071,62 @@ main {
 .wrapped-grid { margin-bottom: 4px; }
 .wrapped-hero .split-bar { margin-top: 16px; }
 
-/* Stempeluhr (Clock-In/Out) */
-.clock-card { padding: 16px; margin-bottom: 14px; }
-.clock-main-btn {
-  width: 100%;
-  min-height: 60px;
-  border-radius: 18px;
-  background: linear-gradient(180deg, var(--brand-hi), var(--brand));
-  border: 1px solid rgba(255, 255, 255, 0.30);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.30), 0 10px 24px rgba(70, 26, 58, 0.28);
+/* Stempeluhr (Clock-In/Out): ein runder Button als Erlebnis */
+.clock-card { padding: 20px 16px 14px; margin-bottom: 14px; }
+.clock-center { display: flex; flex-direction: column; align-items: center; }
+.clock-round {
+  position: relative;
+  width: 148px; height: 148px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.35);
   color: #FFFFFF;
-  font-size: 18px;
-  font-weight: 750;
-  transition-property: transform, background-color;
-  transition-duration: 150ms;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -10px 22px rgba(0, 0, 0, 0.18), 0 18px 38px rgba(70, 26, 58, 0.35);
+  transition-property: transform;
+  transition-duration: 180ms;
   transition-timing-function: ease-out;
 }
-.clock-main-btn:active { transform: scale(0.97); background: var(--brand-pressed); }
-.clock-hint { font-size: 13px; color: var(--secondary-label); margin-top: 10px; text-align: center; text-wrap: pretty; }
-.clock-running { display: flex; align-items: center; gap: 16px; }
-.clock-running-info { flex: 1; min-width: 0; }
-.clock-timer { font-size: 34px; font-weight: 780; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
-.clock-sub { font-size: 13px; color: var(--secondary-label); margin-top: 2px; }
-.clock-out-btn { min-height: 52px; padding: 0 20px; border-radius: 14px; flex-shrink: 0; }
+.clock-round:active, .clock-round.is-pressed { transform: scale(0.93); }
+.clock-round.is-idle { background: radial-gradient(circle at 32% 28%, var(--brand-hi), var(--brand) 62%, var(--brand-pressed)); }
+.clock-round.is-running { background: radial-gradient(circle at 32% 28%, #D98E5F, #B45A28 58%, #8A4B24); }
+.clock-round::before {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0 68%, rgba(255, 255, 255, 0.55) 82%, transparent 94%);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  animation: clock-spin 5s linear infinite;
+  pointer-events: none;
+}
+.clock-round.is-running::before { animation-duration: 7s; animation-direction: reverse; }
+.clock-round.is-running::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+  border: 2px solid rgba(217, 142, 95, 0.55);
+  animation: clock-pulse 2.2s ease-out infinite;
+  pointer-events: none;
+}
+@keyframes clock-spin { to { transform: rotate(360deg); } }
+@keyframes clock-pulse {
+  0% { transform: scale(0.94); opacity: 0.9; }
+  70% { opacity: 0; }
+  100% { transform: scale(1.16); opacity: 0; }
+}
+.clock-round.clock-pop { animation: clock-pop 430ms cubic-bezier(0.2, 1.4, 0.4, 1); }
+@keyframes clock-pop {
+  0% { transform: scale(0.82); }
+  55% { transform: scale(1.07); }
+  100% { transform: scale(1); }
+}
+.clock-round-icon { width: 34px; height: 34px; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.3)); }
+.clock-round-label { font-size: 14px; font-weight: 750; letter-spacing: 0.02em; }
+.clock-timer { font-size: 25px; font-weight: 780; letter-spacing: 0.01em; font-variant-numeric: tabular-nums; }
+.clock-hint { font-size: 13px; color: var(--secondary-label); margin-top: 14px; text-align: center; text-wrap: pretty; }
+.clock-sub { font-size: 13px; color: var(--secondary-label); margin-top: 14px; text-align: center; }
 
 /* Onboarding */
 .ob-logo { width: 84px; height: 84px; border-radius: 24px; box-shadow: var(--shadow-card); margin-bottom: 16px; }
@@ -1199,3 +1232,7 @@ main {
 .goal-amount { margin-top: 8px; }
 .goal-edit-btns { display: flex; gap: 10px; margin-top: 14px; }
 .goal-edit-btns .button { flex: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .clock-round::before, .clock-round.is-running::after, .clock-round.clock-pop { animation: none; }
+}
