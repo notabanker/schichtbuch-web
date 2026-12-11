@@ -1070,3 +1070,33 @@ main {
 .wrapped-sub { font-size: 14px; color: var(--on-hero-dim); margin-top: 4px; font-variant-numeric: tabular-nums; }
 .wrapped-grid { margin-bottom: 4px; }
 .wrapped-hero .split-bar { margin-top: 16px; }
+
+/* Stempeluhr (Clock-In/Out) */
+.clock-card { padding: 16px; margin-bottom: 14px; }
+.clock-main-btn {
+  width: 100%;
+  min-height: 60px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, var(--brand-hi), var(--brand));
+  border: 1px solid rgba(255, 255, 255, 0.30);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.30), 0 10px 24px rgba(70, 26, 58, 0.28);
+  color: #FFFFFF;
+  font-size: 18px;
+  font-weight: 750;
+  transition-property: transform, background-color;
+  transition-duration: 150ms;
+  transition-timing-function: ease-out;
+}
+.clock-main-btn:active { transform: scale(0.97); background: var(--brand-pressed); }
+.clock-hint { font-size: 13px; color: var(--secondary-label); margin-top: 10px; text-align: center; text-wrap: pretty; }
+.clock-running { display: flex; align-items: center; gap: 16px; }
+.clock-running-info { flex: 1; min-width: 0; }
+.clock-timer { font-size: 34px; font-weight: 780; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.clock-sub { font-size: 13px; color: var(--secondary-label); margin-top: 2px; }
+.clock-out-btn { min-height: 52px; padding: 0 20px; border-radius: 14px; flex-shrink: 0; }
+
+/* Onboarding */
+.ob-logo { width: 84px; height: 84px; border-radius: 24px; box-shadow: var(--shadow-card); margin-bottom: 16px; }
+.ob-swatches { width: 100%; justify-content: flex-start; margin-top: 10px; }
+.quick-field .ob-time { margin-top: 10px; }
+.stars-inline { font-weight: 700; }

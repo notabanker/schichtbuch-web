@@ -236,6 +236,12 @@ eq('Y2 Ausgaben Jahr', yr.expensesTotalCents, 1250);
 eq('Y2 bester Monat', yr.bestMonth && yr.bestMonth.key, '2026-03');
 eq('Y3 Leerjahr', m.yearReview([], [], 1999).shiftCount, 0);
 
+
+/* Onboarding-Bedingung (O1–O3) */
+eq('O1 frisch -> anzeigen', m.shouldShowOnboarding({ onboardedAt: null, hasShifts: false, hasVenues: false, hasTemplates: false }), true);
+eq('O2 erledigt -> nicht anzeigen', m.shouldShowOnboarding({ onboardedAt: '2026-01-01T00:00:00.000Z', hasShifts: false, hasVenues: false, hasTemplates: false }), false);
+eq('O3 Bestand -> nicht anzeigen', m.shouldShowOnboarding({ onboardedAt: null, hasShifts: true, hasVenues: false, hasTemplates: false }), false);
+
 console.log('---');
 console.log(`${checks-failures}/${checks} bestanden`);
 if (failures) process.exit(1);

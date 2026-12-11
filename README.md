@@ -63,6 +63,11 @@ Arbeitstage, Stunden, effektiver Stundenlohn, Trinkgeldquote,
 **C3 pro Woche/pro Monat**; **nach Wochentag**; **nach Ort**; **Highlights**;
 Schichtenliste; **Monat als CSV**.
 
+**Stempeluhr** – Dashboard-Karte: „Einstempeln“ startet blind (ein Tippen),
+Live-Timer läuft, „Ausstempeln“ öffnet den Quick Entry mit gestempelten
+Zeiten vorbefüllt und fragt den Rest ab (Singleton `active_shift`,
+geräteübergreifend synchronisiert; Abbrechen lässt die Uhr weiterlaufen).
+
 **Quick Entry** – der + -Button startet einen geführten Flow (Vorlage →
 Anfangszeit → Endzeit mit „Jetzt beendet“ + Pausen-Chips → Laden →
 Stundenlohn/Trinkgeld → Prüfen → Speichern mit Erfolgs-Screen);
@@ -84,6 +89,12 @@ Jede Ausgabe kann optional an eine Schicht verlinkt werden (Auswahl im
 Ausgaben-Sheet, vom Schicht-Editor aus vorausgewählt): Die Schicht zeigt die
 verlinkten Ausgaben als Abzug („Ausgaben zu dieser Schicht“, Vorschau
 „Nach Ausgaben …“), die Schichten-Liste markiert „−X Ausgaben“.
+
+**Onboarding** – einmalig beim ersten Start (serverweit über
+`onboarded_at`, Bestandsdaten werden automatisch als eingerichtet
+markiert): Name, Arbeitsort + Lohn, Standard-Schicht, Privacy-„***“-Startwert;
+endet mit dem Quick Entry (Vorlage vorausgewählt). Wiederholbar über
+Einstellungen.
 
 **Profil** – Dein Name (für den Rückblick), Arbeitsorte (Läden) mit
 Standard-Stundenlohn und Farbe, feste Schicht-Vorlagen (Zeiten, Pause,
@@ -120,7 +131,7 @@ Safari-Browser-Freigabe.
 | Datei | Zweck |
 |---|---|
 | `index.html`, `styles.css`, `app.js` | App + Analytics |
-| `sw.js` | Network-first + Offline-Cache, API niemals cachen, Cache `tipsyledger-web-v13-quickentry` |
+| `sw.js` | Network-first + Offline-Cache, API niemals cachen, Cache `tipsyledger-web-v14-onboarding` |
 | `manifest.webmanifest`, `icons/` | Installation + Icons |
 | `tests.js` | Node-Regressionstests |
 | `docs/V2-PLAN.md` | V2-Plan / Nicht-Ziele |

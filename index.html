@@ -33,6 +33,7 @@
     <h1 class="page-title" id="viewTitle">Übersicht</h1>
     <!-- Übersicht -->
     <section class="view is-active" data-view="uebersicht" aria-label="Übersicht">
+      <div class="card clock-card" id="clockCard"></div>
       <div class="month-nav" aria-label="Monat wechseln">
         <button type="button" class="month-step" id="dashPrev" aria-label="Vorheriger Monat">‹</button>
         <div class="month-nav-title"><h2 id="dashboardMonthTitle"></h2><button type="button" class="today-link" id="dashToday">Heute</button></div>
@@ -198,6 +199,12 @@
       <p class="form-error" id="settingsError" role="alert" hidden></p>
       <button type="button" class="button button--prominent button--block" id="saveSettingsBtn">Einstellungen speichern</button>
 
+      <div class="card" style="margin-top:12px">
+        <button type="button" class="row-button row-button--last" id="replayOnboardingBtn">
+          <span>Einrichtung (Onboarding) wiederholen</span><span class="chevron">›</span>
+        </button>
+      </div>
+
       <h2 class="section-title">Ausgaben-Kategorien</h2>
       <div class="card">
         <div id="categoryList"></div>
@@ -353,6 +360,58 @@
 
       <button type="button" class="button row-button--destructive sheet-delete" id="deleteShiftBtn" hidden>Schicht löschen</button>
     </form>
+  </div>
+
+  <!-- Onboarding: einmalige Einrichtung -->
+  <div class="quick-overlay" id="onboardingOverlay" hidden>
+    <div class="quick-head">
+      <button type="button" class="sheet-cancel" id="obBackBtn">Später</button>
+      <div class="quick-progress">
+        <span class="quick-progress-label" id="obStepLabel">Schritt 1 von 6</span>
+        <div class="quick-bar"><span id="obBarFill"></span></div>
+      </div>
+      <button type="button" class="sheet-done" id="obNextBtn">Weiter</button>
+    </div>
+    <div class="quick-body">
+      <section class="quick-step" data-obstep="0">
+        <img class="ob-logo" src="icons/logo.svg" alt="" width="84" height="84">
+        <h2 class="quick-title">Willkommen bei TipsyLedger</h2>
+        <p class="quick-hint">Schichten, Trinkgeld und Kasse im Griff – in einer Minute eingerichtet. Kein Konto, deine Daten bleiben bei dir.</p>
+      </section>
+      <section class="quick-step" data-obstep="1" hidden>
+        <h2 class="quick-title">Wie heißt du?</h2>
+        <p class="quick-hint">Optional – erscheint nur in deinem Jahres-Rückblick.</p>
+        <input class="quick-input" id="obName" type="text" placeholder="Dein Name (optional)" autocomplete="off">
+      </section>
+      <section class="quick-step" data-obstep="2" hidden>
+        <h2 class="quick-title">Dein Arbeitsort</h2>
+        <p class="quick-hint">Der Laden, in dem du arbeitest. Stundenlohn und Farbe sind optional.</p>
+        <input class="quick-input" id="obVenueName" type="text" placeholder="z. B. Theke Nord" autocomplete="off">
+        <label class="quick-field"><span>Stundenlohn</span><input class="quick-input" id="obVenueWage" type="text" inputmode="decimal" placeholder="optional" autocomplete="off"></label>
+        <p class="quick-label">Farbe</p>
+        <div class="swatch-group ob-swatches" id="obVenueColors" role="group" aria-label="Farbe wählen"></div>
+      </section>
+      <section class="quick-step" data-obstep="3" hidden>
+        <h2 class="quick-title">Deine Standard-Schicht</h2>
+        <p class="quick-hint">Wie lange arbeitest du üblicherweise?</p>
+        <label class="quick-field"><span>Beginn</span><input class="quick-time ob-time" id="obStart" type="time"></label>
+        <label class="quick-field"><span>Ende</span><input class="quick-time ob-time" id="obEnd" type="time"></label>
+        <label class="quick-field"><span>Pause (Minuten)</span><input class="quick-input" id="obBreak" type="number" inputmode="numeric" min="0" step="5" value="30"></label>
+        <label class="quick-field"><span>Stundenlohn</span><input class="quick-input" id="obWage" type="text" inputmode="decimal" placeholder="wie Arbeitsort" autocomplete="off"></label>
+      </section>
+      <section class="quick-step" data-obstep="4" hidden>
+        <h2 class="quick-title">Privatsphäre</h2>
+        <p class="quick-hint">Beim Erfassen auf Arbeit: Beträge von Anfang an verstecken?</p>
+        <label class="form-row tip-split-toggle quick-toggle" for="obHideAmounts"><span>Beträge verstecken (<span class="stars-inline">***</span> statt €)</span><input id="obHideAmounts" type="checkbox"></label>
+        <p class="quick-hint">Jederzeit per Auge-Button oben rechts umschaltbar – nur auf diesem Gerät.</p>
+      </section>
+      <section class="quick-step" data-obstep="5" hidden>
+        <h2 class="quick-title">Alles bereit</h2>
+        <div class="card"><div id="obSummary"></div></div>
+        <p class="quick-hint">Du kannst alles später in den Einstellungen ändern.</p>
+      </section>
+      <p class="form-error" id="obError" role="alert" hidden></p>
+    </div>
   </div>
 
   <!-- Quick Entry: geführter Flow nach der Schicht -->

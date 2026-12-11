@@ -397,6 +397,10 @@ function yearReview(shifts, expenses, year) {
   return result;
 }
 
+function shouldShowOnboarding(state) {
+  return !state.onboardedAt && !state.hasShifts && !state.hasVenues && !state.hasTemplates;
+}
+
 function mondayStart(date) {
   var day = new Date(date.getFullYear(), date.getMonth(), date.getDate());
   var daysSinceMonday = (day.getDay() + 6) % 7;
@@ -738,10 +742,11 @@ var EXPENSES_KEY = "schichtbuch.expenses.v1";
 var CATEGORIES_KEY = "schichtbuch.expenseCategories.v1";
 var VENUES_KEY = "schichtbuch.venues.v1";
 var TEMPLATES_KEY = "schichtbuch.shiftTemplates.v1";
+var ACTIVE_SHIFT_KEY = "schichtbuch.activeShift.v1";
 var SETTINGS_KEY = "schichtbuch.settings.v1";
 var HIDE_AMOUNTS_KEY = "schichtbuch.hideAmounts.v1";
 var VIEW_TITLES = { uebersicht: "Übersicht", schichten: "Schichten", ausgaben: "Ausgaben", analyse: "Analyse", einstellungen: "Einstellungen", rueckblick: "Dein Jahr" };
-var REMOTE_SETTINGS_DEFAULTS = { defaultHourlyWage: null, defaultBreakMinutes: 0, defaultLocation: null, lastStart: "18:00", lastEnd: "02:00", displayName: null };
+var REMOTE_SETTINGS_DEFAULTS = { defaultHourlyWage: null, defaultBreakMinutes: 0, defaultLocation: null, lastStart: "18:00", lastEnd: "02:00", displayName: null, onboardedAt: null };
 var remoteMode = false;
 var remoteShiftsSnapshot = [];
 var remoteExpensesSnapshot = [];
@@ -903,6 +908,19 @@ function loadListFromStorage(key) {
 function saveListToStorage(key, list) {
   try { localStorage.setItem(key, JSON.stringify(list)); } catch (e) { /* nur RAM */ }
 }
+function loadActiveShiftLocal() {
+  try {
+    var raw = localStorage.getItem(ACTIVE_SHIFT_KEY);
+    var data = raw ? JSON.parse(raw) : null;
+    return data && data.startedAt ? data : null;
+  } catch (e) { return null; }
+}
+function saveActiveShiftLocal(active) {
+  try {
+    if (active) localStorage.setItem(ACTIVE_SHIFT_KEY, JSON.stringify(active));
+    else localStorage.removeItem(ACTIVE_SHIFT_KEY);
+  } catch (e) { /* nur RAM */ }
+}
 function loadVenues() { return loadListFromStorage(VENUES_KEY); }
 function saveVenuesLocal(list) { saveListToStorage(VENUES_KEY, list); }
 function loadShiftTemplates() { return loadListFromStorage(TEMPLATES_KEY); }
@@ -932,7 +950,8 @@ function loadSettings() {
       defaultLocation: data.defaultLocation || null,
       lastStart: data.lastStart || "18:00",
       lastEnd: data.lastEnd || "02:00",
-      displayName: data.displayName || null
+      displayName: data.displayName || null,
+      onboardedAt: data.onboardedAt || null
     };
   } catch (e) { return defaults; }
 }
@@ -960,7 +979,7 @@ if (typeof module !== "undefined" && module.exports) {
     grossMinutesBetween: grossMinutesBetween, csvExport: csvExport, makeBackup: makeBackup,
     parseBackup: parseBackup, mergeImport: mergeImport, validateRecord: validateRecord,
     localDateTime: localDateTime, lastSixMonths: lastSixMonths,
-    breakdownMonth: breakdownMonth, compareValues: compareValues, monthlySeries: monthlySeries, forecastNextMonth: forecastNextMonth, yearReview: yearReview,
+    breakdownMonth: breakdownMonth, compareValues: compareValues, monthlySeries: monthlySeries, forecastNextMonth: forecastNextMonth, yearReview: yearReview, shouldShowOnboarding: shouldShowOnboarding,
     weeksInMonth: weeksInMonth, weekdayBreakdown: weekdayBreakdown, locationBreakdown: locationBreakdown,
     dailyTotals: dailyTotals, highlights: highlights, csvExportMonth: csvExportMonth,
     shiftsInMonth: shiftsInMonth, monthFromKey: monthFromKey,
@@ -991,6 +1010,7 @@ function init() {
   var armedVenueDeleteId = null;
   var armedTemplateDeleteId = null;
   var wrappedYear = new Date().getFullYear();
+  var activeShift = loadActiveShiftLocal();
   var settings = loadSettings();
   setAmountsHidden(loadAmountsHidden());
   var dashboardMonth = monthStart(new Date());
@@ -1398,6 +1418,7 @@ function init() {
   }
 
   function renderDashboard() {
+    renderClockCard();
     var monthDate = dashboardMonth;
     var year = monthDate.getFullYear(), monthIndex = monthDate.getMonth();
     var month = breakdownMonth(shifts, year, monthIndex);
@@ -1533,6 +1554,7 @@ function init() {
     renderTemplatesSettings();
     renderWrapped();
     renderAnalytics(granularity || currentHoursGranularity());
+    maybeShowOnboarding();
   }
 
 
@@ -1755,10 +1777,228 @@ function init() {
     render();
   }
 
+  /* ----- Stempeluhr (Clock-In/Out) ----- */
+  function formatElapsed(ms) {
+    var sec = Math.max(0, Math.floor(ms / 1000));
+    return pad2(Math.floor(sec / 3600)) + ":" + pad2(Math.floor((sec % 3600) / 60)) + ":" + pad2(sec % 60);
+  }
+  function startClockIn() {
+    activeShift = { startedAt: new Date().toISOString(), venueId: null, templateId: null, location: null };
+    saveActiveShiftLocal(activeShift);
+    if (remoteMode) {
+      remoteRequest("PUT", "api/active-shift", cloneValue(activeShift)).catch(function (error) { remoteReport(error); });
+    }
+    renderClockCard();
+  }
+  function clearActiveShift() {
+    activeShift = null;
+    saveActiveShiftLocal(null);
+    if (remoteMode) {
+      remoteRequest("DELETE", "api/active-shift").catch(function (error) { remoteReport(error); });
+    }
+    renderClockCard();
+  }
+  function clockOutToWizard() {
+    if (!activeShift) return;
+    var started = new Date(activeShift.startedAt);
+    openQuickFlow({
+      fromClock: true,
+      startDateStr: dateInputValue(started),
+      endDateStr: dateInputValue(new Date()),
+      startTime: timeInputValue(started),
+      endTime: timeInputValue(new Date()),
+      location: activeShift.location || undefined
+    });
+    showQuickStep(3);
+  }
+  function renderClockCard() {
+    var card = $("clockCard");
+    if (!card) return;
+    if (!activeShift) {
+      card.innerHTML = '<button type="button" class="clock-main-btn" id="clockInBtn">Einstempeln</button>' +
+        '<p class="clock-hint">Tippen, wenn die Schicht startet – den Rest fragst du beim Ausstempeln ab.</p>';
+      return;
+    }
+    var started = new Date(activeShift.startedAt);
+    card.innerHTML = '<div class="clock-running"><div class="clock-running-info">' +
+      '<p class="clock-timer" id="clockTimer">' + formatElapsed(Date.now() - started.getTime()) + "</p>" +
+      '<p class="clock-sub">seit ' + fmtTimeDE(started) + " Uhr · " + fmtDateDE(started) + "</p></div>" +
+      '<button type="button" class="button button--prominent clock-out-btn" id="clockOutBtn">Ausstempeln</button></div>';
+  }
+  $("clockCard").addEventListener("click", function (event) {
+    if (event.target.closest("#clockInBtn")) startClockIn();
+    else if (event.target.closest("#clockOutBtn")) clockOutToWizard();
+  });
+  setInterval(function () {
+    var el = $("clockTimer");
+    if (el && activeShift) el.textContent = formatElapsed(Date.now() - new Date(activeShift.startedAt).getTime());
+  }, 1000);
+
+  /* ----- Onboarding (einmalig, kompakt) ----- */
+  var obStep = 0;
+  var selectedObColor = EXPENSE_COLOR_PRESETS[0];
+  function obState() {
+    return {
+      onboardedAt: settings.onboardedAt || null,
+      hasShifts: shifts.length > 0,
+      hasVenues: venues.length > 0,
+      hasTemplates: shiftTemplates.length > 0
+    };
+  }
+  function maybeShowOnboarding() {
+    var overlay = $("onboardingOverlay");
+    if (!overlay) return;
+    if (shouldShowOnboarding(obState())) {
+      if (overlay.hidden) openOnboarding();
+      return;
+    }
+    overlay.hidden = true;
+    if (!settings.onboardedAt && (shifts.length || venues.length || shiftTemplates.length)) {
+      settings.onboardedAt = new Date().toISOString();
+      saveSettings(settings);
+    }
+  }
+  function setObError(text) {
+    var el = $("obError");
+    el.textContent = text || "";
+    el.hidden = !text;
+  }
+  function renderObColors() {
+    $("obVenueColors").innerHTML = EXPENSE_COLOR_PRESETS.map(function (color) {
+      return '<button type="button" class="swatch' + (color === selectedObColor ? " is-selected" : "") +
+        '" data-ob-color="' + color + '" style="background:' + color + '" aria-label="Farbe ' + color + '"></button>';
+    }).join("");
+  }
+  function renderObSummary() {
+    var lines = [];
+    if ($("obName").value.trim()) lines.push(insightRow("Name", $("obName").value.trim(), ""));
+    lines.push(insightRow("Arbeitsort", $("obVenueName").value.trim() || "— (später eintragbar)", ""));
+    lines.push(insightRow("Standard-Schicht", $("obStart").value + "–" + $("obEnd").value + " · " + ($("obBreak").value || 0) + " Min. Pause", ""));
+    lines.push(insightRow("Beträge verstecken", $("obHideAmounts").checked ? "Ja" : "Nein", ""));
+    $("obSummary").innerHTML = lines.join("");
+  }
+  function showObStep(step) {
+    obStep = step;
+    document.querySelectorAll("[data-obstep]").forEach(function (el) {
+      el.hidden = Number(el.getAttribute("data-obstep")) !== step;
+    });
+    $("obStepLabel").textContent = "Schritt " + (step + 1) + " von 6";
+    $("obBarFill").style.width = ((step + 1) / 6 * 100) + "%";
+    $("obBackBtn").textContent = step === 0 ? "Später" : "‹ Zurück";
+    $("obNextBtn").textContent = step === 5 ? "Los geht's" : "Weiter";
+    if (step === 5) renderObSummary();
+  }
+  function openOnboarding() {
+    $("obName").value = settings.displayName || "";
+    $("obVenueName").value = "";
+    $("obVenueWage").value = "";
+    selectedObColor = EXPENSE_COLOR_PRESETS[0];
+    $("obStart").value = settings.lastStart || "18:00";
+    $("obEnd").value = settings.lastEnd || "02:00";
+    $("obBreak").value = String(settings.defaultBreakMinutes || 30);
+    $("obWage").value = "";
+    $("obHideAmounts").checked = amountsHidden;
+    setObError("");
+    renderObColors();
+    $("onboardingOverlay").hidden = false;
+    document.body.style.overflow = "hidden";
+    showObStep(0);
+  }
+  function closeOnboarding() {
+    $("onboardingOverlay").hidden = true;
+    document.body.style.overflow = "";
+  }
+  async function finishOnboarding(openQuickAfter) {
+    var nowIso = new Date().toISOString();
+    var venueWage = parseMoneyStrict($("obVenueWage").value);
+    var obWage = parseMoneyStrict($("obWage").value);
+    if (venueWage.invalid || obWage.invalid) { setObError("Bitte einen gültigen Stundenlohn eingeben."); return false; }
+    var venueName = $("obVenueName").value.trim().slice(0, 60);
+    var venueRecord = null;
+    if (venueName) {
+      venueRecord = {
+        id: newId(), name: venueName,
+        wage: venueWage.cents === null ? null : moneyString(venueWage.cents),
+        color: selectedObColor, updatedAt: nowIso
+      };
+      venues.push(venueRecord);
+      await persistVenueRecord(venueRecord);
+    }
+    var startMinutes, endMinutes;
+    try {
+      startMinutes = timeToMinutes($("obStart").value, "Beginn");
+      endMinutes = timeToMinutes($("obEnd").value, "Ende");
+    } catch (e) { setObError(e.message || "Ungültige Uhrzeit."); return false; }
+    var breakVal = parseInt($("obBreak").value, 10);
+    if (isNaN(breakVal) || breakVal < 0) breakVal = 0;
+    var wageCents = obWage.cents !== null ? obWage.cents : venueWage.cents;
+    var templateRecord = null;
+    if (startMinutes !== endMinutes) {
+      var gross = endMinutes > startMinutes ? endMinutes - startMinutes : endMinutes + 1440 - startMinutes;
+      if (breakVal < gross) {
+        templateRecord = {
+          id: newId(), label: venueName ? venueName + " Standard" : "Standard",
+          venueId: venueRecord ? venueRecord.id : null,
+          startMinutes: startMinutes, endMinutes: endMinutes, breakMinutes: breakVal,
+          wage: wageCents === null ? null : moneyString(wageCents), updatedAt: nowIso
+        };
+        shiftTemplates.push(templateRecord);
+        await persistTemplateRecord(templateRecord);
+      }
+    }
+    settings.displayName = $("obName").value.trim().slice(0, 60) || settings.displayName || null;
+    if (wageCents !== null) settings.defaultHourlyWage = moneyString(wageCents);
+    if (venueName) settings.defaultLocation = venueName;
+    settings.defaultBreakMinutes = breakVal;
+    settings.lastStart = $("obStart").value;
+    settings.lastEnd = $("obEnd").value;
+    settings.onboardedAt = nowIso;
+    saveSettings(settings);
+    if ($("obHideAmounts").checked) applyAmountsHidden(true);
+    closeOnboarding();
+    render();
+    if (openQuickAfter) {
+      openQuickFlow();
+      if (templateRecord) applyQuickTemplate(templateRecord);
+    }
+    return true;
+  }
+  $("obBackBtn").addEventListener("click", function () {
+    if (obStep === 0) {
+      settings.onboardedAt = new Date().toISOString();
+      saveSettings(settings);
+      closeOnboarding();
+      return;
+    }
+    showObStep(obStep - 1);
+  });
+  $("obNextBtn").addEventListener("click", function () {
+    setObError("");
+    if (obStep === 2) {
+      var wage = parseMoneyStrict($("obVenueWage").value);
+      if (wage.invalid || (wage.cents !== null && wage.cents < 0)) {
+        setObError("Bitte einen gültigen Stundenlohn eingeben.");
+        return;
+      }
+    }
+    if (obStep === 5) { finishOnboarding(true); return; }
+    showObStep(obStep + 1);
+  });
+  $("obVenueColors").addEventListener("click", function (event) {
+    var swatch = event.target.closest("[data-ob-color]");
+    if (!swatch) return;
+    selectedObColor = swatch.getAttribute("data-ob-color");
+    renderObColors();
+  });
+  $("replayOnboardingBtn").addEventListener("click", openOnboarding);
+
   /* ----- Quick Entry: geführter Flow nach der Schicht ----- */
   var quickStep = 0;
   var quickSavedId = null;
   var quickBreakMinutes = 0;
+  var quickStartDateStr = null;
+  var quickEndDateStr = null;
+  var quickFromClock = false;
   function setQuickError(text) {
     var el = $("quickError");
     el.textContent = text || "";
@@ -1833,8 +2073,12 @@ function init() {
     $("quickNextBtn").textContent = step === 4 ? "Prüfen" : (step === 5 ? "Speichern" : "Weiter");
     if (step === 5 && !quickSavedId) renderQuickSummary();
   }
-  function openQuickFlow() {
+  function openQuickFlow(opts) {
+    opts = opts || {};
     quickSavedId = null;
+    quickFromClock = !!opts.fromClock;
+    quickStartDateStr = opts.startDateStr || dateInputValue(new Date());
+    quickEndDateStr = opts.endDateStr || null;
     $("qStart").value = settings.lastStart || "18:00";
     $("qEnd").value = settings.lastEnd || "02:00";
     $("qLocation").value = settings.defaultLocation || "";
@@ -1843,7 +2087,13 @@ function init() {
     $("qTipCard").value = "";
     $("qTipSeparate").checked = false;
     $("qTipUnknown").checked = false;
-    $("quickDateLabel").textContent = fmtDateDE(new Date()) + " (heute)";
+    if (opts.startTime) $("qStart").value = opts.startTime;
+    if (opts.endTime) $("qEnd").value = opts.endTime;
+    if (opts.location !== undefined && opts.location !== null) $("qLocation").value = opts.location;
+    if (opts.wage !== undefined && opts.wage !== null) $("qWage").value = opts.wage;
+    $("quickDateLabel").textContent = opts.fromClock && quickEndDateStr ?
+      fmtDateDE(new Date(quickStartDateStr + "T12:00:00")) + " → " + fmtDateDE(new Date(quickEndDateStr + "T12:00:00")) + " (gestempelt)" :
+      fmtDateDE(new Date()) + " (heute)";
     quickBreakMinutes = settings.defaultBreakMinutes || 0;
     renderQuickBreakChips();
     renderQuickTemplates();
@@ -1860,14 +2110,17 @@ function init() {
   function closeQuickFlow() {
     $("quickFlow").hidden = true;
     document.body.style.overflow = "";
+    quickFromClock = false;
     if (quickSavedId) render();
+    else renderClockCard();
   }
   function buildQuickRecord() {
-    var dateStr = dateInputValue(new Date());
+    var startDateStr = quickStartDateStr || dateInputValue(new Date());
     var startStr = $("qStart").value, endStr = $("qEnd").value;
     if (!startStr || !endStr || startStr === endStr) return null;
-    var start = localDateTime(dateStr, startStr, 0);
-    var end = localDateTime(dateStr, endStr, endStr < startStr ? 1 : 0);
+    var start = localDateTime(startDateStr, startStr, 0);
+    var end = quickEndDateStr ? localDateTime(quickEndDateStr, endStr, 0)
+      : localDateTime(startDateStr, endStr, endStr < startStr ? 1 : 0);
     var wage = parseMoneyStrict($("qWage").value);
     if (wage.invalid || (wage.cents !== null && wage.cents < 0)) return null;
     var tipUnknown = $("qTipUnknown").checked;
@@ -1930,6 +2183,7 @@ function init() {
     settings.lastEnd = $("qEnd").value;
     saveSettings(settings);
     saveShifts(shifts);
+    if (quickFromClock) { quickFromClock = false; clearActiveShift(); }
     quickSavedId = record.id;
     render();
     $("quickConfirm").hidden = true;
@@ -2309,10 +2563,10 @@ function init() {
   }
   function persistVenueRecord(venue) {
     if (remoteMode) {
-      remoteRequest("PUT", "api/venues/" + venue.id, cloneValue(venue)).catch(function (error) { remoteReport(error); });
-    } else {
-      saveVenuesLocal(venues);
+      return remoteRequest("PUT", "api/venues/" + venue.id, cloneValue(venue)).catch(function (error) { remoteReport(error); });
     }
+    saveVenuesLocal(venues);
+    return Promise.resolve();
   }
   function persistVenueDelete(id) {
     if (remoteMode) {
@@ -2323,10 +2577,10 @@ function init() {
   }
   function persistTemplateRecord(template) {
     if (remoteMode) {
-      remoteRequest("PUT", "api/shift-templates/" + template.id, cloneValue(template)).catch(function (error) { remoteReport(error); });
-    } else {
-      saveShiftTemplatesLocal(shiftTemplates);
+      return remoteRequest("PUT", "api/shift-templates/" + template.id, cloneValue(template)).catch(function (error) { remoteReport(error); });
     }
+    saveShiftTemplatesLocal(shiftTemplates);
+    return Promise.resolve();
   }
   function persistTemplateDelete(id) {
     if (remoteMode) {
@@ -2761,7 +3015,7 @@ function init() {
     expenseCategories.forEach(persistCategoryRecord);
     removedCats.forEach(function (c) { persistCategoryDelete(c.id); });
     resetCategoryForm();
-    settings = { defaultHourlyWage: null, defaultBreakMinutes: 0, defaultLocation: null, lastStart: "18:00", lastEnd: "02:00" };
+    settings = { defaultHourlyWage: null, defaultBreakMinutes: 0, defaultLocation: null, lastStart: "18:00", lastEnd: "02:00", displayName: null, onboardedAt: new Date().toISOString() };
     saveShifts(shifts);
     saveExpenses(expenses);
     saveSettings(settings);
@@ -2822,6 +3076,8 @@ function init() {
           saveExpenseCategoriesLocal(expenseCategories);
         }
       }
+      activeShift = state.activeShift || null;
+      saveActiveShiftLocal(activeShift);
       if (Array.isArray(state.venues)) { venues = state.venues; saveVenuesLocal(venues); }
       if (Array.isArray(state.shiftTemplates)) { shiftTemplates = state.shiftTemplates; saveShiftTemplatesLocal(shiftTemplates); }
       settings = Object.assign(cloneValue(REMOTE_SETTINGS_DEFAULTS), state.settings || {});
@@ -2841,13 +3097,17 @@ function init() {
       if (expenseSheet && !expenseSheet.hidden) return;
       var quickFlowEl = $("quickFlow");
       if (quickFlowEl && !quickFlowEl.hidden) return;
-      Promise.all([remoteRequest("GET", "api/shifts"), remoteRequest("GET", "api/expenses")])
+      var onboardingEl = $("onboardingOverlay");
+      if (onboardingEl && !onboardingEl.hidden) return;
+      Promise.all([remoteRequest("GET", "api/shifts"), remoteRequest("GET", "api/expenses"), remoteRequest("GET", "api/active-shift")])
         .then(function (results) {
           if (remoteSyncPending) return;
           shifts = results[0];
           remoteShiftsSnapshot = cloneValue(shifts);
           expenses = results[1];
           remoteExpensesSnapshot = cloneValue(expenses);
+          activeShift = results[2] || null;
+          saveActiveShiftLocal(activeShift);
           render();
         }).catch(function () { /* Verbindung später erneut versuchen; lokale Ansicht bleibt */ });
     }, 5000);
