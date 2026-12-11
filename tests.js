@@ -40,7 +40,7 @@ const t16b = shift({id:'b', start:m.localDateTime('2026-03-11','10:00',0).toISOS
 eq('T16 Gesamt Cent', m.aggregateMonth([t16a,t16b],2026,2).totalCents,12000);
 const csv = m.csvExport([t2]);
 eq('CSV BOM', csv.charCodeAt(0), 0xFEFF);
-ok('T22 CSV-Zeile', csv.includes('15.03.2026;20:00;03:00;ja;30;6,50;12,00;78,00;40,00;10,00;50,00;128,00;19,69;Bar;;;'));
+ok('T22 CSV-Zeile', csv.includes('15.03.2026;20:00;03:00;ja;30;6,50;12,00;78,00;40,00;10,00;50,00;128,00;19,69;Bar;;;;'));
 const backupSettings = {defaultHourlyWage:'12.00',defaultBreakMinutes:30,defaultLocation:'Bar',lastStart:'20:00',lastEnd:'03:00'};
 const round = m.parseBackup(JSON.stringify(m.makeBackup([t2], backupSettings)));
 eq('Backup Round-Trip IDs', round.shifts.map(s=>s.id), ['t2']);
@@ -88,7 +88,7 @@ const monthCsv = m.csvExportMonth([t2,january],2026,2);
 ok('A9 nur Monat', !monthCsv.includes('02.01.2027') && monthCsv.includes('15.03.2026'));
 eq('A9 Format bleibt', monthCsv.charCodeAt(0),0xFEFF);
 /* Null-Monate und aktueller Monat */
-eq('Monatssumme leer',m.breakdownMonth([],2026,2), {count:0,workDays:0,netMinutes:0,baseCents:0,tipCashCents:0,tipCardCents:0,tipCents:0,totalCents:0,effectiveHourlyCents:null,tipQuotaPercent:null,avgTipPerShiftCents:null,avgTotalPerShiftCents:null,tipKnownCount:0,tipUnknownCount:0,knownTotalCents:0,knownBaseCents:0,salesCents:0,salesTipCents:0,salesTipPercent:null,shiftsWithSales:0});
+eq('Monatssumme leer',m.breakdownMonth([],2026,2), {count:0,workDays:0,netMinutes:0,baseCents:0,tipCashCents:0,tipCardCents:0,tipCents:0,totalCents:0,effectiveHourlyCents:null,tipQuotaPercent:null,avgTipPerShiftCents:null,avgTotalPerShiftCents:null,tipKnownCount:0,tipUnknownCount:0,knownTotalCents:0,knownBaseCents:0,salesCents:0,salesTipCents:0,salesTipPercent:null,shiftsWithSales:0,tipOutCents:0,tipGrossCents:0});
 /* Schicht am Monatsübergang zählt nach start */
 const overnightValid = shift({start:m.localDateTime('2026-03-31','22:00',0).toISOString(),end:m.localDateTime('2026-04-01','04:00',0).toISOString()});
 eq('Monatsübergang nach Start',m.breakdownMonth([overnightValid],2026,2).count,1);
@@ -291,6 +291,15 @@ eq('Z2 18:15 -> 18:00', m.roundClockTime(new Date(2026, 0, 1, 18, 15)).getMinute
 eq('Z2 18:16 unverändert', m.roundClockTime(new Date(2026, 0, 1, 18, 16)).getMinutes(), 16);
 const zRoll = m.roundClockTime(new Date(2026, 0, 1, 23, 47));
 eq('Z3 Tageswechsel 23:47 -> 00:00 Folgetag', [zRoll.getDate(), zRoll.getHours(), zRoll.getMinutes()], [2, 0, 0]);
+
+
+/* Tip-Out (T1–T3): Netto-TG, Kappung, Validierung */
+const toCalc = m.calcShift(shift({ id: 'to1', hourlyWage: '0.00', tipCash: '50.00', tipCard: '0.00', tipOut: '15.00' }));
+eq('T1 Netto-TG nach Tip-Out', toCalc.tipCents, 3500);
+eq('T1 Tip-Out ausgewiesen', toCalc.tipOutCents, 1500);
+eq('T1 TG brutto', toCalc.tipGrossCents, 5000);
+eq('T2 Tip-Out bei TG gekappt', m.calcShift(shift({ hourlyWage: '0.00', tipCash: '10.00', tipOut: '99.00' })).tipCents, 0);
+eq('T3 validate Tip-Out negativ', m.validateRecord(shift({ tipOut: '-5,00' })), 'Bitte einen gültigen Tip-Out eingeben.');
 
 console.log('---');
 console.log(`${checks-failures}/${checks} bestanden`);

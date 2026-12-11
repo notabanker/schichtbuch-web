@@ -74,6 +74,10 @@ Live-Timer läuft, „Ausstempeln“ öffnet den Quick Entry mit gestempelten
 Zeiten vorbefüllt und fragt den Rest ab (Singleton `active_shift`,
 geräteübergreifend synchronisiert; Abbrechen lässt die Uhr weiterlaufen).
 
+**Tip-Out** – Abgabe an Barback/Runner/Kollegen pro Schicht (Betrag oder
+%-Chips vom Umsatz im Wizard); das Netto-TG (Brutto-TG minus Tip-Out) zählt
+für Quote, Rekorde, Ziel und Prognose – der „echte“ Verdienst.
+
 **Quick Entry** – der + -Button startet einen geführten Flow (Vorlage →
 Anfangszeit → Endzeit mit „Jetzt beendet“ + Pausen-Chips → Laden →
 Stundenlohn/Trinkgeld → Prüfen → Speichern mit Erfolgs-Screen);
@@ -142,7 +146,7 @@ Safari-Browser-Freigabe.
 | Datei | Zweck |
 |---|---|
 | `index.html`, `styles.css`, `app.js` | App + Analytics |
-| `sw.js` | Network-first + Offline-Cache, API niemals cachen, Cache `tipsyledger-web-v21-verwerfen` |
+| `sw.js` | Network-first + Offline-Cache, API niemals cachen, Cache `tipsyledger-web-v22-tipout` |
 | `manifest.webmanifest`, `icons/` | Installation + Icons |
 | `tests.js` | Node-Regressionstests |
 | `docs/V2-PLAN.md` | V2-Plan / Nicht-Ziele |

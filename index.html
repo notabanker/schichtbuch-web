@@ -336,6 +336,7 @@
         <label class="form-row" for="fBreak"><span>Pause (Min.)</span><input id="fBreak" type="number" inputmode="numeric" min="0" step="5"></label>
         <div class="form-row" id="fTipCashWrap"><span id="fTipCashLabel">Trinkgeld</span><input id="fTipCash" type="text" inputmode="decimal" placeholder="0,00" autocomplete="off" aria-label="Trinkgeld in Euro"></div>
         <div class="form-row" id="fTipCardWrap" hidden><span>Karte</span><input id="fTipCard" type="text" inputmode="decimal" placeholder="0,00" autocomplete="off" aria-label="Trinkgeld Karte in Euro"></div>
+        <label class="form-row" id="fTipOutWrap" for="fTipOut"><span>Tip-Out</span><input id="fTipOut" type="text" inputmode="decimal" placeholder="optional" autocomplete="off" aria-label="Tip-Out an Kollegen in Euro"></label>
         <label class="form-row form-row--last" for="fSales"><span>Umsatz</span><input id="fSales" type="text" inputmode="decimal" placeholder="optional" autocomplete="off" aria-label="Umsatz in Euro"></label>
       </div>
       <label class="card sheet-card form-row form-row--last tip-split-toggle" id="fTipSeparateWrap" for="fTipSeparate">
@@ -461,6 +462,12 @@
         <label class="quick-field"><span>Stundenlohn</span><input class="quick-input" id="qWage" type="text" inputmode="decimal" placeholder="Standard" autocomplete="off"></label>
         <label class="quick-field"><span>Umsatz (Verkaufssumme, optional)</span><input class="quick-input" id="qSales" type="text" inputmode="decimal" placeholder="z. B. 450,00" autocomplete="off"></label>
         <label class="quick-field" id="qTipWrap"><span>Trinkgeld</span><input class="quick-input" id="qTip" type="text" inputmode="decimal" placeholder="0,00" autocomplete="off"></label>
+        <label class="quick-field" id="qTipOutWrap"><span>Tip-Out (Abgabe an Kollegen, optional)</span><input class="quick-input" id="qTipOut" type="text" inputmode="decimal" placeholder="0,00" autocomplete="off"></label>
+        <div class="quick-chips" id="qTipOutChips">
+          <button type="button" class="chip quick-chip" data-tipout-pct="3">3 % vom Umsatz</button>
+          <button type="button" class="chip quick-chip" data-tipout-pct="5">5 % vom Umsatz</button>
+          <button type="button" class="chip quick-chip" data-tipout-pct="10">10 % vom Umsatz</button>
+        </div>
         <label class="quick-field" id="qTipCardWrap" hidden><span>Karte</span><input class="quick-input" id="qTipCard" type="text" inputmode="decimal" placeholder="0,00" autocomplete="off"></label>
         <label class="form-row tip-split-toggle quick-toggle" id="qTipSeparateWrap" for="qTipSeparate"><span>Bar/Karte getrennt</span><input id="qTipSeparate" type="checkbox"></label>
         <label class="form-row tip-split-toggle quick-toggle" id="qTipUnknownWrap" for="qTipUnknown"><span>Trinkgeld unbekannt</span><input id="qTipUnknown" type="checkbox"></label>
