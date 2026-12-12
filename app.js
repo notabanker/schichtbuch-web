@@ -420,7 +420,7 @@ function yearReview(shifts, expenses, year) {
 }
 
 function shouldShowOnboarding(state) {
-  return !state.onboardedAt && !state.hasShifts && !state.hasVenues && !state.hasTemplates;
+  return !state.onboardedAt && !state.hasShifts && !state.hasVenues && !state.hasTemplates && !state.hasLoans;
 }
 
 /* Trinkgeld-Rekorde + Streaks (rein). TG-Metriken nur über bekannte Schichten. */
@@ -2535,7 +2535,8 @@ function init() {
       onboardedAt: settings.onboardedAt || null,
       hasShifts: shifts.length > 0,
       hasVenues: venues.length > 0,
-      hasTemplates: shiftTemplates.length > 0
+      hasTemplates: shiftTemplates.length > 0,
+      hasLoans: loans.length > 0
     };
   }
   function maybeShowOnboarding() {
@@ -2546,7 +2547,7 @@ function init() {
       return;
     }
     overlay.hidden = true;
-    if (!settings.onboardedAt && (shifts.length || venues.length || shiftTemplates.length)) {
+    if (!settings.onboardedAt && (shifts.length || venues.length || shiftTemplates.length || loans.length)) {
       settings.onboardedAt = new Date().toISOString();
       saveSettings(settings);
     }
@@ -3255,6 +3256,7 @@ function init() {
     else openLoanSheet(loan.id);
   }
   $("loanCancelBtn").addEventListener("click", closeLoanSheet);
+  $("loanDoneBtn").addEventListener("click", closeLoanSheet);
   $("loanBackdrop").addEventListener("click", closeLoanSheet);
   $("loanRepayBtn").addEventListener("click", function () {
     var parsed = parseMoneyStrict($("loanRepayAmount").value);
