@@ -2586,9 +2586,10 @@ function init() {
   }
   function openOnboarding() {
     $("obName").value = settings.displayName || "";
-    $("obVenueName").value = "";
-    $("obVenueWage").value = "";
-    selectedObColor = EXPENSE_COLOR_PRESETS[0];
+    var firstVenue = venues[0] || null;
+    $("obVenueName").value = firstVenue ? firstVenue.name : "";
+    $("obVenueWage").value = firstVenue && firstVenue.wage ? comma2String(centsOf(firstVenue.wage)) : "";
+    selectedObColor = firstVenue ? firstVenue.color : EXPENSE_COLOR_PRESETS[0];
     $("obStart").value = settings.lastStart || "18:00";
     $("obEnd").value = settings.lastEnd || "02:00";
     $("obBreak").value = String(settings.defaultBreakMinutes || 30);
@@ -2612,12 +2613,17 @@ function init() {
     var venueName = $("obVenueName").value.trim().slice(0, 60);
     var venueRecord = null;
     if (venueName) {
+      var existingVenue = venues.filter(function (v) { return v.name.toLowerCase() === venueName.toLowerCase(); })[0] || null;
       venueRecord = {
-        id: newId(), name: venueName,
+        id: existingVenue ? existingVenue.id : newId(), name: venueName,
         wage: venueWage.cents === null ? null : moneyString(venueWage.cents),
         color: selectedObColor, updatedAt: nowIso
       };
-      venues.push(venueRecord);
+      if (existingVenue) {
+        venues = venues.map(function (v) { return v.id === venueRecord.id ? venueRecord : v; });
+      } else {
+        venues.push(venueRecord);
+      }
       await persistVenueRecord(venueRecord);
     }
     var startMinutes, endMinutes;
@@ -3455,6 +3461,7 @@ function init() {
   });
 
   $("brandHomeBtn").addEventListener("click", function () { switchView("start"); });
+  $("replayOnboardingTopBtn").addEventListener("click", openOnboarding);
   $("openSettingsBtn").addEventListener("click", function () { switchView("einstellungen"); });
 
   $("addBtn").addEventListener("click", function () {
