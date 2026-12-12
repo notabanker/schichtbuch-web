@@ -126,6 +126,13 @@ Kalenderjahr: Gesamtsumme, Gehalt/TG-Split, Quote, Arbeitstage, aus der
 Kasse genommen sowie Superlative (bester Monat/Tag, längste Schicht,
 stärkster Wochentag, Top-Arbeitsort).
 
+**Tabs** – Geliehenes als eigener Reiter: geführter Flow (Person →
+Richtung „Ich verleihe“/„Ich leihe“ → Betrag → Prüfen), Detail-Sheet mit
+Fortschrittsbalken, Teilrückzahlungen (auch per Rest/Hälfte-Chip oder
+„Komplett erledigt“), Verlauf und Löschen; Summen „Sie schulden mir“ /
+„Ich schulde“ oben, Erledigtes separat. Server: `loans` +
+`loan_repayments` (Überzahlung wird abgelehnt).
+
 **Einstellungen** – Standard-Stundenlohn/-Pause/-Ort; CSV-Export;
 JSON-Backup (Schichten **und** Ausgaben); Import Zusammenführen nach
 `id`/`updatedAt`, alles-oder-nichts für kaputte/fehlerhafte Backups; alle
@@ -154,7 +161,7 @@ Safari-Browser-Freigabe.
 | Datei | Zweck |
 |---|---|
 | `index.html`, `styles.css`, `app.js` | App + Analytics |
-| `sw.js` | Network-first + Offline-Cache, API niemals cachen, Cache `tipsyledger-web-v33-verdienstsumme` |
+| `sw.js` | Network-first + Offline-Cache, API niemals cachen, Cache `tipsyledger-web-v34-tabs` |
 | `manifest.webmanifest`, `icons/` | Installation + Icons |
 | `tests.js` | Node-Regressionstests |
 | `docs/V2-PLAN.md` | V2-Plan / Nicht-Ziele |
