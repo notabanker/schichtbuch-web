@@ -341,6 +341,16 @@ eq('U5 Tageswechsel in Vorschau', [uRoll[2].getDate(), uRoll[2].getHours(), uRol
 eq('H2 knownNetMinutes nur bekannte', m.breakdownMonth([uKnown, uUnknown], 2026, 2).knownNetMinutes, 120);
 eq('H2 beste Schicht €/h', tr.bestShift.perHourCents, 2500);
 
+
+/* Tabs (Geliehenes) (L1–L3) */
+const loanA = { id: 'l1', person: 'Marco', direction: 'out', amount: '50.00' };
+const loanReps = [{ id: 'r1', loanId: 'l1', amount: '20.00' }];
+eq('L1 Restbetrag', m.loanRemainingCents(loanA, loanReps), 3000);
+eq('L1 Summen je Richtung', m.openLoansTotals([loanA, { id: 'l2', direction: 'in', amount: '30.00' }], loanReps), { outCents: 3000, inCents: 3000 });
+eq('L2 validate leerer Name', m.validateLoan({ person: ' ', direction: 'out', amount: '10.00' }), 'Bitte einen Namen eingeben.');
+eq('L2 validate ok', m.validateLoan({ person: 'Marco', direction: 'in', amount: '10,00' }), null);
+eq('L3 Restbetrag nie negativ', m.loanRemainingCents(loanA, [{ id: 'r2', loanId: 'l1', amount: '99.00' }]), 0);
+
 console.log('---');
 console.log(`${checks-failures}/${checks} bestanden`);
 if (failures) process.exit(1);

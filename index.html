@@ -115,6 +115,17 @@
       <button type="button" class="button button--prominent button--block" id="exportExpensesCsvBtn">Monat als CSV</button>
     </section>
 
+    <!-- Tabs (Geliehenes) -->
+    <section class="view" data-view="tabs" aria-label="Tabs">
+      <div class="kpi-grid" id="loanTotals"></div>
+      <div id="loanLists"></div>
+      <div class="empty-state" id="loansEmpty" hidden>
+        <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h13l-3-3M20 17H7l3 3"/></svg>
+        <p class="empty-title">Keine offenen Tabs.</p>
+        <p class="empty-text">Tippe auf +, um festzuhalten, wer dir Geld schuldet – oder von wem du dir was geliehen hast.</p>
+      </div>
+    </section>
+
     <!-- Monatsanalyse -->
     <section class="view" data-view="analyse" aria-label="Analyse">
       <div class="month-nav" aria-label="Monat wechseln">
@@ -327,6 +338,10 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5.5h14v15l-2.3-1.5-2.35 1.5-2.35-1.5L9.65 20 7.3 18.5 5 20z"/><path d="M9 10h6M9 14h4"/></svg>
       <span>Ausgaben</span>
     </button>
+    <button type="button" class="tab" data-tab="tabs" aria-selected="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h13l-3-3M20 17H7l3 3"/></svg>
+      <span>Tabs</span>
+    </button>
     <button type="button" class="tab" data-tab="analyse" aria-selected="false">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V9M12 19V5M20 19v-7M3 19h18"/></svg>
       <span>Analyse</span>
@@ -524,6 +539,85 @@
       <button type="button" class="button button--prominent quick-next-btn" id="quickNextBtn">Weiter</button>
     </div>
     <button type="button" class="quick-detailed" id="quickDetailedBtn">Ausführlich erfassen …</button>
+  </div>
+
+  <!-- Tabs-Flow: neuer Tab in 4 Schritten -->
+  <div class="quick-overlay" id="loanFlow" hidden>
+    <div class="quick-head">
+      <button type="button" class="sheet-cancel" id="loanAbortBtn">Abbrechen</button>
+      <div class="quick-progress">
+        <span class="quick-progress-label" id="loanStepLabel">Schritt 1 von 4</span>
+        <div class="quick-bar"><span id="loanBarFill"></span></div>
+      </div>
+      <span class="quick-head-spacer" aria-hidden="true"></span>
+    </div>
+    <div class="quick-body">
+      <section class="quick-step" data-lstep="0">
+        <h2 class="quick-title">Wer bekommt Geld?</h2>
+        <p class="quick-hint">Name der Person – oder tippe einen Namen aus deiner Liste an.</p>
+        <input class="quick-input" id="loanPerson" type="text" placeholder="Name" autocomplete="off">
+        <div class="quick-chips" id="loanPersonChips"></div>
+      </section>
+      <section class="quick-step" data-lstep="1" hidden>
+        <h2 class="quick-title">Welche Richtung?</h2>
+        <div class="loan-dir-cards">
+          <button type="button" class="loan-dir-card" data-loan-dir="out">
+            <span class="loan-dir-title">Ich verleihe Geld</span>
+            <span class="loan-dir-sub">Sie schulden mir</span>
+          </button>
+          <button type="button" class="loan-dir-card" data-loan-dir="in">
+            <span class="loan-dir-title">Ich leihe mir Geld</span>
+            <span class="loan-dir-sub">Ich schulde zurück</span>
+          </button>
+        </div>
+      </section>
+      <section class="quick-step" data-lstep="2" hidden>
+        <h2 class="quick-title">Wie viel?</h2>
+        <input class="quick-input quick-amount" id="loanAmount" type="text" inputmode="decimal" placeholder="0,00" autocomplete="off" aria-label="Betrag in Euro">
+        <div class="quick-chips" id="loanAmountChips">
+          <button type="button" class="chip quick-chip" data-loan-amt="10">10 €</button>
+          <button type="button" class="chip quick-chip" data-loan-amt="20">20 €</button>
+          <button type="button" class="chip quick-chip" data-loan-amt="50">50 €</button>
+          <button type="button" class="chip quick-chip" data-loan-amt="100">100 €</button>
+        </div>
+        <label class="quick-field"><span>Notiz (optional)</span><input class="quick-input" id="loanNote" type="text" placeholder="z. B. Runde am Tresen" autocomplete="off"></label>
+      </section>
+      <section class="quick-step" data-lstep="3" hidden>
+        <h2 class="quick-title">Alles klar?</h2>
+        <div class="card"><div id="loanSummary"></div></div>
+      </section>
+      <p class="form-error" id="loanError" role="alert" hidden></p>
+    </div>
+    <div class="quick-nav" id="loanNav">
+      <button type="button" class="button button--ghost quick-back-btn" id="loanBackBtn" hidden>‹ Zurück</button>
+      <button type="button" class="button button--prominent quick-next-btn" id="loanNextBtn">Weiter</button>
+    </div>
+  </div>
+
+  <!-- Tab-Detail-Sheet -->
+  <div class="sheet-backdrop" id="loanBackdrop" hidden></div>
+  <div class="sheet" id="loanSheet" role="dialog" aria-modal="true" aria-labelledby="loanSheetTitle" hidden>
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div class="sheet-head">
+      <button type="button" class="sheet-cancel" id="loanCancelBtn">Abbrechen</button>
+      <h2 id="loanSheetTitle">Tab</h2>
+      <span class="quick-head-spacer" aria-hidden="true"></span>
+    </div>
+    <div class="card sheet-card"><div id="loanDetail"></div></div>
+    <p class="card-note chip-note">Rückzahlung eintragen</p>
+    <div class="card sheet-card">
+      <label class="form-row" for="loanRepayAmount"><span>Betrag</span><input id="loanRepayAmount" type="text" inputmode="decimal" placeholder="0,00" autocomplete="off"></label>
+      <div class="form-row form-row--last"><span>Schnell</span><span class="loan-repay-chips">
+        <button type="button" class="chip" id="loanRepayRestBtn">Restbetrag</button>
+        <button type="button" class="chip" id="loanRepayHalfBtn">Hälfte</button>
+      </span></div>
+    </div>
+    <p class="form-error" id="loanSheetError" role="alert" hidden></p>
+    <button type="button" class="button button--prominent sheet-action-btn" id="loanRepayBtn">Rückzahlung eintragen</button>
+    <button type="button" class="button button--ghost sheet-action-btn" id="loanSettleBtn">Komplett erledigt</button>
+    <p class="card-note chip-note">Verlauf</p>
+    <div class="card sheet-card"><div id="loanHistory"></div></div>
+    <button type="button" class="button row-button--destructive sheet-delete" id="deleteLoanBtn">Tab löschen</button>
   </div>
 
   <!-- Ausgaben-Sheet -->

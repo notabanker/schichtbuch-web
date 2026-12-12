@@ -578,6 +578,33 @@ function clockPresetDates(now) {
   return [0, 30, 60].map(function (addMinutes) { return new Date(base.getTime() + addMinutes * 60000); });
 }
 
+/* Tabs (Geliehenes): Restbetrag + Summen je Richtung (rein). */
+function loanRepaidCents(loanId, repayments) {
+  return (repayments || []).filter(function (r) { return r.loanId === loanId; })
+    .reduce(function (sum, r) { return sum + centsOf(r.amount); }, 0);
+}
+function loanRemainingCents(loan, repayments) {
+  return Math.max(0, centsOf(loan.amount) - loanRepaidCents(loan.id, repayments));
+}
+function openLoansTotals(loans, repayments) {
+  var out = 0, inn = 0;
+  (loans || []).forEach(function (loan) {
+    var remaining = loanRemainingCents(loan, repayments);
+    if (loan.direction === "out") out += remaining;
+    else inn += remaining;
+  });
+  return { outCents: out, inCents: inn };
+}
+function validateLoan(loan) {
+  if (!loan || typeof loan !== "object") return "Der Tab fehlt.";
+  if (!String(loan.person || "").trim()) return "Bitte einen Namen eingeben.";
+  if (loan.direction !== "out" && loan.direction !== "in") return "Bitte wählen: verleihen oder leihen?";
+  var amount = parseMoneyStrict(loan.amount);
+  if (amount.invalid || amount.cents === null) return "Bitte einen gültigen Betrag eingeben.";
+  if (amount.cents <= 0) return "Der Betrag muss größer als 0 sein.";
+  return null;
+}
+
 function mondayStart(date) {
   var day = new Date(date.getFullYear(), date.getMonth(), date.getDate());
   var daysSinceMonday = (day.getDay() + 6) % 7;
@@ -933,9 +960,11 @@ var CATEGORIES_KEY = "schichtbuch.expenseCategories.v1";
 var VENUES_KEY = "schichtbuch.venues.v1";
 var TEMPLATES_KEY = "schichtbuch.shiftTemplates.v1";
 var ACTIVE_SHIFT_KEY = "schichtbuch.activeShift.v1";
+var LOANS_KEY = "schichtbuch.loans.v1";
+var REPAYMENTS_KEY = "schichtbuch.loanRepayments.v1";
 var SETTINGS_KEY = "schichtbuch.settings.v1";
 var HIDE_AMOUNTS_KEY = "schichtbuch.hideAmounts.v1";
-var VIEW_TITLES = { start: "Start", uebersicht: "Übersicht", schichten: "Schichten", ausgaben: "Ausgaben", analyse: "Analyse", einstellungen: "Einstellungen", rueckblick: "Dein Jahr" };
+var VIEW_TITLES = { start: "Start", uebersicht: "Übersicht", schichten: "Schichten", ausgaben: "Ausgaben", analyse: "Analyse", einstellungen: "Einstellungen", rueckblick: "Dein Jahr", tabs: "Tabs" };
 var REMOTE_SETTINGS_DEFAULTS = { defaultHourlyWage: null, defaultBreakMinutes: 0, defaultLocation: null, lastStart: "18:00", lastEnd: "02:00", displayName: null, onboardedAt: null, tipGoalCents: null, goalKind: "tip" };
 var remoteMode = false;
 var remoteShiftsSnapshot = [];
@@ -1171,7 +1200,8 @@ if (typeof module !== "undefined" && module.exports) {
     grossMinutesBetween: grossMinutesBetween, csvExport: csvExport, makeBackup: makeBackup,
     parseBackup: parseBackup, mergeImport: mergeImport, validateRecord: validateRecord,
     localDateTime: localDateTime, lastSixMonths: lastSixMonths,
-    breakdownMonth: breakdownMonth, compareValues: compareValues, monthlySeries: monthlySeries, forecastNextMonth: forecastNextMonth, yearReview: yearReview, shouldShowOnboarding: shouldShowOnboarding, tipRecords: tipRecords, brokenTipRecords: brokenTipRecords, goalProgress: goalProgress, roundClockTime: roundClockTime, calendarMonth: calendarMonth, venueStats: venueStats, clockPresetDates: clockPresetDates,
+    breakdownMonth: breakdownMonth, compareValues: compareValues, monthlySeries: monthlySeries, forecastNextMonth: forecastNextMonth, yearReview: yearReview, shouldShowOnboarding: shouldShowOnboarding, tipRecords: tipRecords, brokenTipRecords: brokenTipRecords, goalProgress: goalProgress, roundClockTime: roundClockTime, calendarMonth: calendarMonth, venueStats: venueStats, clockPresetDates: clockPresetDates, loanRemainingCents: loanRemainingCents,
+    openLoansTotals: openLoansTotals, validateLoan: validateLoan,
     weeksInMonth: weeksInMonth, weekdayBreakdown: weekdayBreakdown, locationBreakdown: locationBreakdown,
     dailyTotals: dailyTotals, highlights: highlights, csvExportMonth: csvExportMonth,
     shiftsInMonth: shiftsInMonth, monthFromKey: monthFromKey,
@@ -1203,6 +1233,8 @@ function init() {
   var armedTemplateDeleteId = null;
   var wrappedYear = new Date().getFullYear();
   var activeShift = loadActiveShiftLocal();
+  var loans = loadListFromStorage(LOANS_KEY);
+  var loanRepayments = loadListFromStorage(REPAYMENTS_KEY);
   var lastClockChangeAt = 0;
   var settings = loadSettings();
   setAmountsHidden(loadAmountsHidden());
@@ -2011,6 +2043,7 @@ function init() {
     renderDashboard();
     renderShifts();
     renderExpenses();
+    renderTabs();
     renderCategorySettings();
     renderVenuesSettings();
     renderTemplatesSettings();
@@ -2033,7 +2066,8 @@ function init() {
       el.setAttribute("aria-selected", active ? "true" : "false");
     });
     $("viewTitle").textContent = VIEW_TITLES[name];
-    $("addBtn").setAttribute("aria-label", name === "ausgaben" ? "Neue Ausgabe erfassen" : "Neue Schicht erfassen");
+    $("addBtn").setAttribute("aria-label", name === "ausgaben" ? "Neue Ausgabe erfassen" :
+      name === "tabs" ? "Neuen Tab anlegen" : "Neue Schicht erfassen");
     var mainEl = $("main");
     if (mainEl) mainEl.scrollTop = 0;
   }
@@ -3001,6 +3035,266 @@ function init() {
   $("qTipSeparate").addEventListener("change", syncQuickTipUnknown);
   $("qTipUnknown").addEventListener("change", syncQuickTipUnknown);
 
+  /* ----- Tabs (Geliehenes) ----- */
+  function loanProgressBar(pct, settled) {
+    return '<span class="loan-progress"><span class="' + (settled ? "is-done" : "") +
+      '" style="width:' + Math.min(100, Math.max(0, pct)) + '%"></span></span>';
+  }
+  function loanRowHtml(loan) {
+    var remaining = loanRemainingCents(loan, loanRepayments);
+    var principal = centsOf(loan.amount);
+    var repaid = principal - remaining;
+    var pct = principal > 0 ? Math.round(repaid * 100 / principal) : 0;
+    var settled = remaining <= 0;
+    var dateText = fmtDateShortDE(new Date(loan.createdAt));
+    var sub = settled ? "erledigt \u00b7 " + dateText :
+      (loan.note ? escapeHtml(loan.note) + " \u00b7 " : "") + "von " + fmtEUR(principal) + " \u00b7 " + pct + "% zur\u00fcck \u00b7 " + dateText;
+    var aria = loan.person + ", offen " + fmtEUR(remaining) + (settled ? ", erledigt" : "");
+    return '<li><button type="button" class="shift-row" data-loan-id="' + escapeHtml(loan.id) +
+      '" aria-label="' + escapeHtml(aria) + '">' +
+      '<span class="shift-row-main"><span class="shift-row-date">' + escapeHtml(loan.person) + "</span><br>" +
+      '<span class="shift-row-sub">' + sub + "</span>" + loanProgressBar(pct, settled) + "</span>" +
+      '<span class="shift-row-side"><span class="shift-row-total">' + fmtEUR(remaining) + "</span></span></button></li>";
+  }
+  function renderTabs() {
+    var totalsEl = $("loanTotals");
+    if (!totalsEl) return;
+    var totals = openLoansTotals(loans, loanRepayments);
+    totalsEl.innerHTML =
+      kpiTile("Sie schulden mir", fmtEUR(totals.outCents), totals.outCents, null, fmtEUR) +
+      kpiTile("Ich schulde", fmtEUR(totals.inCents), totals.inCents, null, fmtEUR);
+    var byCreatedDesc = loans.slice().sort(function (a, b) { return new Date(b.createdAt) - new Date(a.createdAt); });
+    var openOut = byCreatedDesc.filter(function (l) { return l.direction === "out" && loanRemainingCents(l, loanRepayments) > 0; });
+    var openIn = byCreatedDesc.filter(function (l) { return l.direction === "in" && loanRemainingCents(l, loanRepayments) > 0; });
+    var settled = byCreatedDesc.filter(function (l) { return loanRemainingCents(l, loanRepayments) <= 0; });
+    var html = "";
+    if (openOut.length) html += '<h2 class="section-title">Sie schulden dir</h2><div class="card"><ul class="row-list">' + openOut.map(loanRowHtml).join("") + "</ul></div>";
+    if (openIn.length) html += '<h2 class="section-title">Du schuldest</h2><div class="card"><ul class="row-list">' + openIn.map(loanRowHtml).join("") + "</ul></div>";
+    if (settled.length) html += '<h2 class="section-title">Erledigt</h2><div class="card loan-settled"><ul class="row-list">' + settled.map(loanRowHtml).join("") + "</ul></div>";
+    $("loanLists").innerHTML = html;
+    $("loansEmpty").hidden = loans.length > 0;
+  }
+  $("loanLists").addEventListener("click", function (event) {
+    var row = event.target.closest("[data-loan-id]");
+    if (row) openLoanSheet(row.getAttribute("data-loan-id"));
+  });
+
+  /* Tabs-Flow: Wer -> Richtung -> Betrag -> Pruefen */
+  var loanStep = 0;
+  var loanDraftDirection = null;
+  function setLoanError(text) {
+    var el = $("loanError");
+    el.textContent = text || "";
+    el.hidden = !text;
+  }
+  function renderLoanPersonChips() {
+    var names = [];
+    loans.forEach(function (loan) {
+      var key = loan.person.trim().toLowerCase();
+      if (!names.some(function (n) { return n.toLowerCase() === key; })) names.push(loan.person);
+    });
+    $("loanPersonChips").innerHTML = names.map(function (name) {
+      return '<button type="button" class="chip quick-chip" data-loan-person="' + escapeHtml(name) + '">' + escapeHtml(name) + "</button>";
+    }).join("");
+  }
+  function showLoanStep(step) {
+    loanStep = step;
+    document.querySelectorAll("[data-lstep]").forEach(function (el) {
+      el.hidden = Number(el.getAttribute("data-lstep")) !== step;
+    });
+    $("loanStepLabel").textContent = "Schritt " + (step + 1) + " von 4";
+    $("loanBarFill").style.width = ((step + 1) / 4 * 100) + "%";
+    $("loanBackBtn").hidden = step === 0;
+    $("loanNextBtn").textContent = step === 3 ? "Speichern" : "Weiter";
+    if (step === 3) renderLoanSummary();
+  }
+  function renderLoanSummary() {
+    var amount = parseMoneyStrict($("loanAmount").value);
+    $("loanSummary").innerHTML =
+      insightRow("Person", $("loanPerson").value.trim() || "\u2014", "") +
+      insightRow("Richtung", loanDraftDirection === "out" ? "Ich verleihe (sie schulden mir)" :
+        loanDraftDirection === "in" ? "Ich leihe (ich schulde)" : "\u2014", "") +
+      insightRow("Betrag", amount.cents === null ? "\u2014" : fmtEUR(amount.cents), "") +
+      insightRow("Notiz", $("loanNote").value.trim() || "\u2014", "");
+  }
+  function openLoanFlow() {
+    $("loanPerson").value = "";
+    $("loanAmount").value = "";
+    $("loanNote").value = "";
+    loanDraftDirection = null;
+    document.querySelectorAll("[data-loan-dir]").forEach(function (btn) {
+      btn.classList.remove("is-selected");
+      btn.setAttribute("aria-pressed", "false");
+    });
+    renderLoanPersonChips();
+    setLoanError("");
+    $("loanFlow").hidden = false;
+    document.body.style.overflow = "hidden";
+    showLoanStep(0);
+  }
+  function closeLoanFlow() {
+    $("loanFlow").hidden = true;
+    document.body.style.overflow = "";
+  }
+  function saveLoanFlow() {
+    var amountParsed = parseMoneyStrict($("loanAmount").value);
+    var record = {
+      id: newId(),
+      person: $("loanPerson").value.trim(),
+      direction: loanDraftDirection,
+      amount: amountParsed.cents === null ? "" : moneyString(amountParsed.cents),
+      note: $("loanNote").value.trim() || null,
+      createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
+    };
+    var error = validateLoan(record);
+    if (error) {
+      setLoanError(error);
+      showLoanStep(error.indexOf("Namen") !== -1 ? 0 : error.indexOf("Richtung") !== -1 ? 1 : 2);
+      return;
+    }
+    loans.push(record);
+    persistLoanRecord(record);
+    closeLoanFlow();
+    render();
+    openLoanSheet(record.id);
+  }
+  $("loanAbortBtn").addEventListener("click", closeLoanFlow);
+  $("loanBackBtn").addEventListener("click", function () { if (loanStep > 0) showLoanStep(loanStep - 1); });
+  $("loanNextBtn").addEventListener("click", function () {
+    setLoanError("");
+    if (loanStep === 0 && !$("loanPerson").value.trim()) { setLoanError("Bitte einen Namen eingeben oder antippen."); return; }
+    if (loanStep === 1 && !loanDraftDirection) { setLoanError("Bitte wählen: verleihen oder leihen?"); return; }
+    if (loanStep === 2) {
+      var amt = parseMoneyStrict($("loanAmount").value);
+      if (amt.invalid || amt.cents === null || amt.cents <= 0) { setLoanError("Bitte einen Betrag über 0 € eingeben."); return; }
+    }
+    if (loanStep === 3) { saveLoanFlow(); return; }
+    showLoanStep(loanStep + 1);
+  });
+  $("loanPersonChips").addEventListener("click", function (event) {
+    var chip = event.target.closest("[data-loan-person]");
+    if (chip) $("loanPerson").value = chip.getAttribute("data-loan-person");
+  });
+  $("loanFlow").addEventListener("click", function (event) {
+    var dirBtn = event.target.closest("[data-loan-dir]");
+    if (dirBtn) {
+      loanDraftDirection = dirBtn.getAttribute("data-loan-dir");
+      document.querySelectorAll("[data-loan-dir]").forEach(function (btn) {
+        var sel = btn === dirBtn;
+        btn.classList.toggle("is-selected", sel);
+        btn.setAttribute("aria-pressed", sel ? "true" : "false");
+      });
+      return;
+    }
+    var amtChip = event.target.closest("[data-loan-amt]");
+    if (amtChip) $("loanAmount").value = amtChip.getAttribute("data-loan-amt") + ",00";
+  });
+
+  /* Tab-Detail-Sheet mit Rückzahlungen */
+  var currentLoanId = null;
+  var loanDeleteArmed = false;
+  function setLoanSheetError(text) {
+    var el = $("loanSheetError");
+    el.textContent = text || "";
+    el.hidden = !text;
+  }
+  function openLoanSheet(loanId) {
+    var loan = loans.filter(function (l) { return l.id === loanId; })[0];
+    if (!loan) return;
+    currentLoanId = loanId;
+    loanDeleteArmed = false;
+    setLoanSheetError("");
+    var remaining = loanRemainingCents(loan, loanRepayments);
+    var principal = centsOf(loan.amount);
+    var repaid = principal - remaining;
+    var pct = principal > 0 ? Math.round(repaid * 100 / principal) : 0;
+    $("loanSheetTitle").textContent = loan.person;
+    $("loanDetail").innerHTML =
+      insightRow("Richtung", loan.direction === "out" ? "Sie schulden dir" : "Du schuldest", "") +
+      (loan.note ? insightRow("Notiz", loan.note, "") : "") +
+      insightRow("Betrag", fmtEUR(principal), "") +
+      insightRow("Zurückgezahlt", fmtEUR(repaid), "") +
+      insightRow("Offen", fmtEUR(remaining), "") +
+      '<div class="loan-progress-wrap">' + loanProgressBar(pct, remaining <= 0) +
+      '<span class="loan-progress-text">' + pct + "% erledigt</span></div>";
+    var history = loanRepayments.filter(function (r) { return r.loanId === loanId; })
+      .sort(function (a, b) { return new Date(a.createdAt) - new Date(b.createdAt); });
+    $("loanHistory").innerHTML = history.length ? history.map(function (r) {
+      return '<div class="loan-history-row"><span>' + fmtDateDE(new Date(r.createdAt)) +
+        (r.note ? " \u00b7 " + escapeHtml(r.note) : "") + "</span><strong>" + fmtEUR(centsOf(r.amount)) + "</strong></div>";
+    }).join("") : '<p class="inline-hint">Noch keine Rückzahlung.</p>';
+    $("loanRepayAmount").value = "";
+    var deleteBtn = $("deleteLoanBtn");
+    deleteBtn.textContent = "Tab löschen";
+    deleteBtn.classList.remove("is-armed");
+    var backdrop = $("loanBackdrop"), sheet = $("loanSheet");
+    backdrop.hidden = false;
+    sheet.hidden = false;
+    document.body.style.overflow = "hidden";
+    requestAnimationFrame(function () { backdrop.classList.add("is-open"); sheet.classList.add("is-open"); });
+  }
+  function closeLoanSheet() {
+    var backdrop = $("loanBackdrop"), sheet = $("loanSheet");
+    backdrop.classList.remove("is-open");
+    sheet.classList.remove("is-open");
+    document.body.style.overflow = "";
+    setTimeout(function () { backdrop.hidden = true; sheet.hidden = true; }, 430);
+  }
+  function submitRepayment(amountCents) {
+    var loan = loans.filter(function (l) { return l.id === currentLoanId; })[0];
+    if (!loan) return;
+    var remaining = loanRemainingCents(loan, loanRepayments);
+    if (!amountCents || amountCents <= 0) { setLoanSheetError("Bitte einen Betrag über 0 € eingeben."); return; }
+    if (amountCents > remaining) { setLoanSheetError("Mehr als offen (" + fmtEUR(remaining) + ") geht nicht."); return; }
+    setLoanSheetError("");
+    var record = { id: newId(), loanId: loan.id, amount: moneyString(amountCents), note: null, createdAt: new Date().toISOString() };
+    loanRepayments.push(record);
+    persistRepaymentRecord(record);
+    render();
+    if (loanRemainingCents(loan, loanRepayments) <= 0) closeLoanSheet();
+    else openLoanSheet(loan.id);
+  }
+  $("loanCancelBtn").addEventListener("click", closeLoanSheet);
+  $("loanBackdrop").addEventListener("click", closeLoanSheet);
+  $("loanRepayBtn").addEventListener("click", function () {
+    var parsed = parseMoneyStrict($("loanRepayAmount").value);
+    if (parsed.invalid || parsed.cents === null) { setLoanSheetError("Bitte einen gültigen Betrag eingeben."); return; }
+    submitRepayment(parsed.cents);
+  });
+  $("loanSettleBtn").addEventListener("click", function () {
+    var loan = loans.filter(function (l) { return l.id === currentLoanId; })[0];
+    if (loan) submitRepayment(loanRemainingCents(loan, loanRepayments));
+  });
+  $("loanRepayRestBtn").addEventListener("click", function () {
+    var loan = loans.filter(function (l) { return l.id === currentLoanId; })[0];
+    if (loan) $("loanRepayAmount").value = comma2String(loanRemainingCents(loan, loanRepayments));
+  });
+  $("loanRepayHalfBtn").addEventListener("click", function () {
+    var loan = loans.filter(function (l) { return l.id === currentLoanId; })[0];
+    if (loan) $("loanRepayAmount").value = comma2String(Math.floor(loanRemainingCents(loan, loanRepayments) / 2));
+  });
+  $("deleteLoanBtn").addEventListener("click", function () {
+    var btn = $("deleteLoanBtn");
+    if (!loanDeleteArmed) {
+      loanDeleteArmed = true;
+      btn.textContent = "Wirklich löschen? Nochmal tippen";
+      btn.classList.add("is-armed");
+      setTimeout(function () {
+        loanDeleteArmed = false;
+        btn.textContent = "Tab löschen";
+        btn.classList.remove("is-armed");
+      }, 3000);
+      return;
+    }
+    var loanId = currentLoanId;
+    loans = loans.filter(function (l) { return l.id !== loanId; });
+    loanRepayments = loanRepayments.filter(function (r) { return r.loanId !== loanId; });
+    persistLoanDelete(loanId);
+    loanDeleteArmed = false;
+    closeLoanSheet();
+    render();
+  });
+
   /* ----- Ausgaben-Sheet ----- */
   function setExpenseCategory(category) {
     if (!expenseCategories.some(function (c) { return c.key === category; })) {
@@ -3155,6 +3449,7 @@ function init() {
 
   $("addBtn").addEventListener("click", function () {
     if (currentView === "ausgaben") openExpenseEditor(null);
+    else if (currentView === "tabs") openLoanFlow();
     else openQuickFlow();
   });
   $("emptyAddBtn").addEventListener("click", function () { openQuickFlow(); });
@@ -3336,6 +3631,28 @@ function init() {
   }
   function venueById(id) {
     return venues.filter(function (v) { return v.id === id; })[0] || null;
+  }
+  function persistLoanRecord(loan) {
+    if (remoteMode) {
+      return remoteRequest("PUT", "api/loans/" + loan.id, cloneValue(loan)).catch(function (error) { remoteReport(error); });
+    }
+    saveListToStorage(LOANS_KEY, loans);
+    return Promise.resolve();
+  }
+  function persistLoanDelete(id) {
+    if (remoteMode) {
+      return remoteRequest("DELETE", "api/loans/" + id).catch(function (error) { remoteReport(error); });
+    }
+    saveListToStorage(LOANS_KEY, loans);
+    saveListToStorage(REPAYMENTS_KEY, loanRepayments);
+    return Promise.resolve();
+  }
+  function persistRepaymentRecord(rep) {
+    if (remoteMode) {
+      return remoteRequest("PUT", "api/loan-repayments/" + rep.id, cloneValue(rep)).catch(function (error) { remoteReport(error); });
+    }
+    saveListToStorage(REPAYMENTS_KEY, loanRepayments);
+    return Promise.resolve();
   }
   function categoryColor(key) {
     var cat = expenseCategories.filter(function (c) { return c.key === key; })[0];
@@ -3754,8 +4071,14 @@ function init() {
     var removedCats = expenseCategories.filter(function (c) {
       return !defaultExpenseCategories().some(function (d) { return d.key === c.key; });
     });
+    var removedLoans = loans.slice();
     shifts = [];
     expenses = [];
+    loans = [];
+    loanRepayments = [];
+    saveListToStorage(LOANS_KEY, loans);
+    saveListToStorage(REPAYMENTS_KEY, loanRepayments);
+    removedLoans.forEach(function (loan) { persistLoanDelete(loan.id); });
     expenseCategories = defaultExpenseCategories();
     expenseCategories.forEach(persistCategoryRecord);
     removedCats.forEach(function (c) { persistCategoryDelete(c.id); });
@@ -3823,6 +4146,8 @@ function init() {
       }
       activeShift = state.activeShift || null;
       saveActiveShiftLocal(activeShift);
+      if (Array.isArray(state.loans)) { loans = state.loans; saveListToStorage(LOANS_KEY, loans); }
+      if (Array.isArray(state.loanRepayments)) { loanRepayments = state.loanRepayments; saveListToStorage(REPAYMENTS_KEY, loanRepayments); }
       if (Array.isArray(state.venues)) { venues = state.venues; saveVenuesLocal(venues); }
       if (Array.isArray(state.shiftTemplates)) { shiftTemplates = state.shiftTemplates; saveShiftTemplatesLocal(shiftTemplates); }
       settings = Object.assign(cloneValue(REMOTE_SETTINGS_DEFAULTS), state.settings || {});
@@ -3845,8 +4170,12 @@ function init() {
       if (quickFlowEl && !quickFlowEl.hidden) return;
       var onboardingEl = $("onboardingOverlay");
       if (onboardingEl && !onboardingEl.hidden) return;
+      var loanFlowEl = $("loanFlow");
+      if (loanFlowEl && !loanFlowEl.hidden) return;
+      var loanSheetEl = $("loanSheet");
+      if (loanSheetEl && !loanSheetEl.hidden) return;
       if (goalEditing) return; /* Poll wuerde das Ziel-Eingabefeld zuruecksetzen */
-      Promise.all([remoteRequest("GET", "api/shifts"), remoteRequest("GET", "api/expenses"), remoteRequest("GET", "api/active-shift")])
+      Promise.all([remoteRequest("GET", "api/shifts"), remoteRequest("GET", "api/expenses"), remoteRequest("GET", "api/active-shift"), remoteRequest("GET", "api/loans")])
         .then(function (results) {
           if (remoteSyncPending) return;
           shifts = results[0];
@@ -3856,6 +4185,12 @@ function init() {
           if (Date.now() - lastClockChangeAt > 3000) {
             activeShift = results[2] || null;
             saveActiveShiftLocal(activeShift);
+          }
+          if (results[3] && Array.isArray(results[3].loans)) {
+            loans = results[3].loans;
+            loanRepayments = Array.isArray(results[3].repayments) ? results[3].repayments : [];
+            saveListToStorage(LOANS_KEY, loans);
+            saveListToStorage(REPAYMENTS_KEY, loanRepayments);
           }
           render();
         }).catch(function () { /* Verbindung später erneut versuchen; lokale Ansicht bleibt */ });
