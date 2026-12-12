@@ -85,6 +85,7 @@ body {
   font-size: 16px;
   line-height: 1.4;
   overscroll-behavior-y: none;
+  touch-action: pan-x pan-y; /* kein Pinch-Zoom, Scrollen bleibt */
   /* App-Shell: Body scrollt nie, nur main intern -> feste Tab-Pille bleibt
      auf jedem View exakt gleich positioniert (kein iOS-Safari-Leisten-Sprung). */
   display: flex;
@@ -162,6 +163,7 @@ main {
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
+  touch-action: pan-x pan-y;
   overscroll-behavior: contain;
   width: 100%;
   padding: 0 16px calc(var(--tabbar-h) + 88px);
@@ -779,6 +781,7 @@ main {
   margin: 0 auto;
   max-height: 94dvh;
   overflow-y: auto;
+  touch-action: pan-x pan-y;
   background: var(--glass-sheet);
   -webkit-backdrop-filter: blur(28px) saturate(180%);
   backdrop-filter: blur(28px) saturate(180%);
@@ -1009,7 +1012,7 @@ main {
 .quick-progress-label { font-size: 12px; font-weight: 600; color: var(--secondary-label); }
 .quick-bar { height: 5px; border-radius: 999px; background: var(--track); overflow: hidden; margin-top: 5px; }
 .quick-bar span { display: block; height: 100%; width: 16%; border-radius: inherit; background: var(--gold-fill); transition-property: width; transition-duration: 260ms; transition-timing-function: ease-out; }
-.quick-body { flex: 1; overflow-y: auto; width: 100%; max-width: 560px; margin: 0 auto; padding: 28px 20px 20px; }
+.quick-body { flex: 1; overflow-y: auto; touch-action: pan-x pan-y; width: 100%; max-width: 560px; margin: 0 auto; padding: 28px 20px 20px; }
 .quick-step { animation: view-enter 200ms ease-out; }
 .quick-title { font-size: 27px; font-weight: 750; letter-spacing: -0.02em; text-wrap: balance; }
 .quick-title--center { text-align: center; }
@@ -1355,6 +1358,7 @@ main {
 
 /* Arbeitsort-Filter + Vergleich (Analyse) */
 .venue-filter { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 8px; margin: 0 -2px; }
+.venue-filter .chip { white-space: nowrap; flex-shrink: 0; }
 .venue-compare-row.is-filtered { background: var(--track); }
 .venue-compare-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .venue-compare-sub { font-size: 12px; color: var(--secondary-label); font-variant-numeric: tabular-nums; }

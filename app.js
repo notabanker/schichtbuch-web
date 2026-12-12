@@ -1217,6 +1217,11 @@ if (typeof document !== "undefined") {
 }
 
 function init() {
+  // Pinch-Zoom in der App unterbinden (iOS gesturestart/gesturechange).
+  document.addEventListener("gesturestart", function (event) { event.preventDefault(); }, { passive: false });
+  document.addEventListener("gesturechange", function (event) {
+    if (event.scale !== 1) event.preventDefault();
+  }, { passive: false });
   consumeTokenFromLocation();
   var shifts = loadShifts();
   var expenses = loadExpenses();
