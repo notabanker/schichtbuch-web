@@ -21,8 +21,10 @@
 <body>
   <header class="app-bar">
     <div class="brand">
-      <img class="brand-mark" src="icons/logo.svg" alt="" width="32" height="32">
-      <span class="brand-name">TipsyLedger</span>
+      <button type="button" class="brand-home" id="brandHomeBtn" aria-label="Zur Startseite">
+        <img class="brand-mark" src="icons/logo.svg" alt="" width="32" height="32">
+        <span class="brand-name">TipsyLedger</span>
+      </button>
       <button type="button" class="privacy-toggle" id="privacyToggleBtn" aria-pressed="false" aria-label="Beträge verstecken">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg>
       </button>
@@ -37,6 +39,11 @@
       <div class="start-presets" id="startPresets"></div>
       <p class="clock-todayline" id="clockTodayLine"></p>
       <div id="todaySection"></div>
+      <div class="card settings-entry-card">
+        <button type="button" class="row-button row-button--last" id="openSettingsBtn">
+          <span class="settings-entry-main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>Einstellungen</span><span class="chevron">›</span>
+        </button>
+      </div>
     </section>
 
     <!-- Übersicht -->
@@ -322,10 +329,6 @@
 
   <!-- Tab-Leiste (iOS-Stil) -->
   <nav class="tab-bar" aria-label="Hauptnavigation">
-    <button type="button" class="tab is-active" data-tab="start" aria-selected="true">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/></svg>
-      <span>Start</span>
-    </button>
     <button type="button" class="tab" data-tab="uebersicht" aria-selected="false">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 9v11h11V9"/></svg>
       <span>Übersicht</span>
@@ -345,10 +348,6 @@
     <button type="button" class="tab" data-tab="analyse" aria-selected="false">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V9M12 19V5M20 19v-7M3 19h18"/></svg>
       <span>Analyse</span>
-    </button>
-    <button type="button" class="tab" data-tab="einstellungen" aria-selected="false">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>
-      <span>Optionen</span>
     </button>
   </nav>
 

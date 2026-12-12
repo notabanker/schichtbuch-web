@@ -3454,6 +3454,9 @@ function init() {
     if (shift) openEditor(shift);
   });
 
+  $("brandHomeBtn").addEventListener("click", function () { switchView("start"); });
+  $("openSettingsBtn").addEventListener("click", function () { switchView("einstellungen"); });
+
   $("addBtn").addEventListener("click", function () {
     if (currentView === "ausgaben") openExpenseEditor(null);
     else if (currentView === "tabs") openLoanFlow();

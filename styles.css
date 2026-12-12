@@ -748,7 +748,7 @@ main {
 }
 .tab svg { width: 23px; height: 23px; flex-shrink: 0; }
 .tab span {
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 550;
   letter-spacing: 0;
   white-space: nowrap;
@@ -1430,3 +1430,9 @@ main {
   font-variant-numeric: tabular-nums;
 }
 .loan-history-row:last-child { border-bottom: 0; }
+
+.brand-home { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 8px 4px 0; border-radius: 12px; }
+.brand-home:active { transform: scale(0.97); }
+.settings-entry-card { margin-top: 18px; }
+.settings-entry-main { display: inline-flex; align-items: center; gap: 10px; }
+.settings-entry-main svg { width: 20px; height: 20px; color: var(--accent); }
