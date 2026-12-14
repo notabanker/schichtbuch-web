@@ -602,7 +602,50 @@ function validateLoan(loan) {
   var amount = parseMoneyStrict(loan.amount);
   if (amount.invalid || amount.cents === null) return "Bitte einen gültigen Betrag eingeben.";
   if (amount.cents <= 0) return "Der Betrag muss größer als 0 sein.";
+  if (loan.dueDate !== null && loan.dueDate !== undefined && loan.dueDate !== "" && !parseDueDate(loan.dueDate)) {
+    return "Fälligkeitsdatum ist ungültig.";
+  }
   return null;
+}
+/* Fälligkeitsdatum "YYYY-MM-DD" als lokale Date (Tag-Start), sonst null. */
+function parseDueDate(value) {
+  if (!value || typeof value !== "string") return null;
+  var match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
+  if (!match) return null;
+  var date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  if (isNaN(date.getTime()) || date.getFullYear() !== Number(match[1]) ||
+      date.getMonth() !== Number(match[2]) - 1 || date.getDate() !== Number(match[3])) return null;
+  return date;
+}
+/* Sparplan für Schulden (Richtung "in"): Wie viel pro Schicht zurücklegen,
+   um die Fälligkeit zu treffen. Annahme: shiftsPerWeek Schichten (Standard 3).
+   shiftsLeft = aufgerundete Schichten bis zum Termin (mind. 1, wenn offen & fällig).
+   perShiftCents = Restbetrag / shiftsLeft (aufgerundet, damit es reicht). */
+function loanDuePlan(loan, repayments, today, shiftsPerWeek) {
+  var remaining = loan ? loanRemainingCents(loan, repayments) : 0;
+  var perWeekCount = (typeof shiftsPerWeek === "number" && shiftsPerWeek > 0) ? shiftsPerWeek : 3;
+  var due = loan ? parseDueDate(loan.dueDate) : null;
+  var ref = today ? new Date(today.getFullYear(), today.getMonth(), today.getDate()) : new Date();
+  ref = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate());
+  var plan = {
+    remainingCents: remaining, dueDate: due, hasDue: due !== null, settled: remaining <= 0,
+    daysLeft: null, shiftsLeft: null, perShiftCents: null, perWeekCents: null,
+    overdue: false, shiftsPerWeek: perWeekCount
+  };
+  if (!due) return plan;
+  plan.daysLeft = Math.round((due - ref) / 86400000);
+  if (plan.settled) { plan.shiftsLeft = 0; plan.perShiftCents = 0; plan.perWeekCents = 0; return plan; }
+  if (plan.daysLeft < 0) {
+    plan.overdue = true;
+    plan.shiftsLeft = 0;
+    plan.perShiftCents = remaining;
+    plan.perWeekCents = remaining;
+    return plan;
+  }
+  plan.shiftsLeft = Math.max(1, Math.ceil(plan.daysLeft / 7 * perWeekCount));
+  plan.perShiftCents = Math.ceil(remaining / plan.shiftsLeft);
+  plan.perWeekCents = Math.min(remaining, plan.perShiftCents * perWeekCount);
+  return plan;
 }
 
 function mondayStart(date) {
@@ -1201,7 +1244,7 @@ if (typeof module !== "undefined" && module.exports) {
     parseBackup: parseBackup, mergeImport: mergeImport, validateRecord: validateRecord,
     localDateTime: localDateTime, lastSixMonths: lastSixMonths,
     breakdownMonth: breakdownMonth, compareValues: compareValues, monthlySeries: monthlySeries, forecastNextMonth: forecastNextMonth, yearReview: yearReview, shouldShowOnboarding: shouldShowOnboarding, tipRecords: tipRecords, brokenTipRecords: brokenTipRecords, goalProgress: goalProgress, roundClockTime: roundClockTime, calendarMonth: calendarMonth, venueStats: venueStats, clockPresetDates: clockPresetDates, loanRemainingCents: loanRemainingCents,
-    openLoansTotals: openLoansTotals, validateLoan: validateLoan,
+    openLoansTotals: openLoansTotals, validateLoan: validateLoan, parseDueDate: parseDueDate, loanDuePlan: loanDuePlan,
     weeksInMonth: weeksInMonth, weekdayBreakdown: weekdayBreakdown, locationBreakdown: locationBreakdown,
     dailyTotals: dailyTotals, highlights: highlights, csvExportMonth: csvExportMonth,
     shiftsInMonth: shiftsInMonth, monthFromKey: monthFromKey,
@@ -3052,6 +3095,20 @@ function init() {
     return '<span class="loan-progress"><span class="' + (settled ? "is-done" : "") +
       '" style="width:' + Math.min(100, Math.max(0, pct)) + '%"></span></span>';
   }
+  /* Sparplan-Zeile für offene Schulden (Richtung "in"): Fälligkeit + Betrag/Schicht. */
+  function loanPlanInfo(loan) {
+    var plan = loanDuePlan(loan, loanRepayments, new Date(), 3);
+    if (plan.settled) return null;
+    if (!plan.hasDue) return { text: "keine Fälligkeit gesetzt", overdue: false, hasDue: false, plan: plan };
+    var dueText = fmtDateShortDE(plan.dueDate);
+    if (plan.overdue) {
+      var late = Math.abs(plan.daysLeft);
+      return { text: "überfällig seit " + late + (late === 1 ? " Tag" : " Tagen") + " · fällig " + dueText + " · " + fmtEUR(plan.perShiftCents) + " sofort zurücklegen", overdue: true, hasDue: true, plan: plan };
+    }
+    var daysText = plan.daysLeft === 0 ? "heute fällig" : plan.daysLeft === 1 ? "noch 1 Tag" : "noch " + plan.daysLeft + " Tage";
+    var shiftsText = plan.shiftsLeft === 1 ? "1 Schicht" : plan.shiftsLeft + " Schichten";
+    return { text: "fällig " + dueText + " · " + daysText + " · ≈ " + shiftsText + " → " + fmtEUR(plan.perShiftCents) + "/Schicht", overdue: false, hasDue: true, plan: plan };
+  }
   function loanRowHtml(loan) {
     var remaining = loanRemainingCents(loan, loanRepayments);
     var principal = centsOf(loan.amount);
@@ -3061,6 +3118,12 @@ function init() {
     var dateText = fmtDateShortDE(new Date(loan.createdAt));
     var sub = settled ? "erledigt \u00b7 " + dateText :
       (loan.note ? escapeHtml(loan.note) + " \u00b7 " : "") + "von " + fmtEUR(principal) + " \u00b7 " + pct + "% zur\u00fcck \u00b7 " + dateText;
+    if (!settled && loan.direction === "in") {
+      var planInfo = loanPlanInfo(loan);
+      if (planInfo) {
+        sub += "<br><span class=\"loan-plan-sub" + (planInfo.overdue ? " is-overdue" : "") + "\">" + escapeHtml(planInfo.text) + "</span>";
+      }
+    }
     var aria = loan.person + ", offen " + fmtEUR(remaining) + (settled ? ", erledigt" : "");
     return '<li><button type="button" class="shift-row" data-loan-id="' + escapeHtml(loan.id) +
       '" aria-label="' + escapeHtml(aria) + '">' +
@@ -3127,12 +3190,14 @@ function init() {
       insightRow("Richtung", loanDraftDirection === "out" ? "Ich verleihe (sie schulden mir)" :
         loanDraftDirection === "in" ? "Ich leihe (ich schulde)" : "\u2014", "") +
       insightRow("Betrag", amount.cents === null ? "\u2014" : fmtEUR(amount.cents), "") +
+      insightRow("Fällig bis", $("loanDue").value ? fmtDateDE(parseDueDate($("loanDue").value) || new Date()) : "—", "") +
       insightRow("Notiz", $("loanNote").value.trim() || "\u2014", "");
   }
   function openLoanFlow() {
     $("loanPerson").value = "";
     $("loanAmount").value = "";
     $("loanNote").value = "";
+    $("loanDue").value = "";
     loanDraftDirection = null;
     document.querySelectorAll("[data-loan-dir]").forEach(function (btn) {
       btn.classList.remove("is-selected");
@@ -3155,6 +3220,7 @@ function init() {
       person: $("loanPerson").value.trim(),
       direction: loanDraftDirection,
       amount: amountParsed.cents === null ? "" : moneyString(amountParsed.cents),
+      dueDate: $("loanDue").value || null,
       note: $("loanNote").value.trim() || null,
       createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
     };
@@ -3221,14 +3287,41 @@ function init() {
     var repaid = principal - remaining;
     var pct = principal > 0 ? Math.round(repaid * 100 / principal) : 0;
     $("loanSheetTitle").textContent = loan.person;
-    $("loanDetail").innerHTML =
+    var detailHtml =
       insightRow("Richtung", loan.direction === "out" ? "Sie schulden dir" : "Du schuldest", "") +
       (loan.note ? insightRow("Notiz", loan.note, "") : "") +
       insightRow("Betrag", fmtEUR(principal), "") +
       insightRow("Zurückgezahlt", fmtEUR(repaid), "") +
-      insightRow("Offen", fmtEUR(remaining), "") +
+      insightRow("Offen", fmtEUR(remaining), "");
+    var loanDueParsed = parseDueDate(loan.dueDate);
+    if (loan.direction === "out" && loanDueParsed) {
+      detailHtml += insightRow("Fällig bis", fmtDateDE(loanDueParsed), "");
+    }
+    if (loan.direction === "in" && remaining > 0) {
+      var plan = loanDuePlan(loan, loanRepayments, new Date(), 3);
+      detailHtml += '<div class="loan-plan-box' + (plan.overdue ? " is-overdue" : "") + '">';
+      if (!plan.hasDue) {
+        detailHtml += insightRow("Fälligkeit", "nicht gesetzt", "") +
+          '<p class="loan-plan-hint">Trage unten ein Fälligkeitsdatum ein – dann siehst du hier, wie viel du pro Schicht zurücklegen musst.</p>';
+      } else if (plan.overdue) {
+        detailHtml += insightRow("Fällig bis", fmtDateDE(plan.dueDate) + " (überfällig)", "") +
+          insightRow("Offen", fmtEUR(remaining), "");
+        detailHtml += '<p class="loan-plan-hint">Am besten <strong>sofort</strong> zahlen oder bei der nächsten Schicht die vollen ' +
+          escapeHtml(fmtEUR(plan.perShiftCents)) + " zurücklegen.</p>";
+      } else {
+        detailHtml += insightRow("Fällig bis", fmtDateDE(plan.dueDate), "") +
+          insightRow("Noch Zeit", plan.daysLeft === 0 ? "heute fällig" : plan.daysLeft === 1 ? "1 Tag" : plan.daysLeft + " Tage", "") +
+          insightRow("Schichten übrig (bei 3/Woche)", String(plan.shiftsLeft), "") +
+          insightRow("Pro Schicht zurücklegen", fmtEUR(plan.perShiftCents), "") +
+          insightRow("Pro Woche (3 Schichten)", fmtEUR(plan.perWeekCents), "");
+      }
+      detailHtml += "</div>";
+    }
+    detailHtml +=
       '<div class="loan-progress-wrap">' + loanProgressBar(pct, remaining <= 0) +
       '<span class="loan-progress-text">' + pct + "% erledigt</span></div>";
+    $("loanDetail").innerHTML = detailHtml;
+    $("loanDueDate").value = loanDueParsed ? loan.dueDate : "";
     var history = loanRepayments.filter(function (r) { return r.loanId === loanId; })
       .sort(function (a, b) { return new Date(a.createdAt) - new Date(b.createdAt); });
     $("loanHistory").innerHTML = history.length ? history.map(function (r) {
@@ -3267,6 +3360,18 @@ function init() {
     else openLoanSheet(loan.id);
   }
   $("loanCancelBtn").addEventListener("click", closeLoanSheet);
+  $("loanDueSaveBtn").addEventListener("click", function () {
+    var loan = loans.filter(function (l) { return l.id === currentLoanId; })[0];
+    if (!loan) return;
+    var value = $("loanDueDate").value || null;
+    if (value && !parseDueDate(value)) { setLoanSheetError("Bitte ein gültiges Fälligkeitsdatum wählen."); return; }
+    loan.dueDate = value;
+    loan.updatedAt = new Date().toISOString();
+    setLoanSheetError("");
+    persistLoanRecord(loan);
+    render();
+    openLoanSheet(loan.id);
+  });
   $("loanDoneBtn").addEventListener("click", closeLoanSheet);
   $("loanBackdrop").addEventListener("click", closeLoanSheet);
   $("loanRepayBtn").addEventListener("click", function () {

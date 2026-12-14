@@ -583,6 +583,8 @@
           <button type="button" class="chip quick-chip" data-loan-amt="100">100 €</button>
         </div>
         <label class="quick-field"><span>Notiz (optional)</span><input class="quick-input" id="loanNote" type="text" placeholder="z. B. Runde am Tresen" autocomplete="off"></label>
+        <label class="quick-field"><span>Fällig bis (optional)</span><input class="quick-input" id="loanDue" type="date" aria-label="Fälligkeitsdatum (optional)"></label>
+        <p class="quick-hint" id="loanDueHint">Vor allem bei Schulden: Mit Fälligkeit siehst du, wie viel du pro Schicht zurücklegen musst.</p>
       </section>
       <section class="quick-step" data-lstep="3" hidden>
         <h2 class="quick-title">Alles klar?</h2>
@@ -606,6 +608,11 @@
       <span class="quick-head-spacer" aria-hidden="true"></span>
     </div>
     <div class="card sheet-card"><div id="loanDetail"></div></div>
+    <p class="card-note chip-note">Fälligkeit</p>
+    <div class="card sheet-card">
+      <label class="form-row" for="loanDueDate"><span>Fällig bis (optional)</span><input id="loanDueDate" type="date"></label>
+      <div class="form-row form-row--last"><span>Sparplan</span><button type="button" class="chip" id="loanDueSaveBtn">Speichern</button></div>
+    </div>
     <p class="card-note chip-note">Rückzahlung eintragen</p>
     <div class="card sheet-card">
       <label class="form-row" for="loanRepayAmount"><span>Betrag</span><input id="loanRepayAmount" type="text" inputmode="decimal" placeholder="0,00" autocomplete="off"></label>

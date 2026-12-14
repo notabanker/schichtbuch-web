@@ -1436,3 +1436,10 @@ main {
 .settings-entry-card { margin-top: 18px; }
 .settings-entry-main { display: inline-flex; align-items: center; gap: 10px; }
 .settings-entry-main svg { width: 20px; height: 20px; color: var(--accent); }
+
+/* Tabs: Sparplan (Schulden mit Fälligkeit) */
+.loan-plan-sub { color: var(--accent); font-weight: 600; }
+.loan-plan-sub.is-overdue { color: var(--red); }
+.loan-plan-box { margin-top: 0; padding-top: 0; border-top: none; }
+.loan-plan-box.is-overdue { border-top-color: var(--red); }
+.loan-plan-hint { margin: 8px 0 2px; font-size: 13px; line-height: 1.45; color: var(--secondary-label); }
